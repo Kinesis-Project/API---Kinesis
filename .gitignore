@@ -38,3 +38,36 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+
+# =====================================
+# SEGURANCA - API KINESIS
+# =====================================
+
+# Variaveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Configuracoes locais com credenciais
+application-local.properties
+application-local.yml
+application-local.yaml
+application-secrets.properties
+application-secrets.yml
+
+# Chaves e certificados privados
+*.pem
+*.p12
+*.pfx
+*.key
+*.jks
+*.keystore
+
+# Pastas com informacoes sensiveis
+secrets/
+credentials/
+
+# Logs
+*.log
+logs/

@@ -5,7 +5,7 @@ import org.springframework.data.mongodb.core.mapping.Document
 import java.util.Date
 
 @Document(collection = "parceiros")
-data class parceiros(
+data class Parceiros(
  @Id
     val id: String? = null,
 

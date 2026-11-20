@@ -1,5 +1,6 @@
 package br.com.kinesisapi.kinesis.model;
 
+import org.bson.types.ObjectId
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.mapping.Document
 import java.util.Date
@@ -15,6 +16,7 @@ data class jornadas(
     val progresso: Int,
     val status: String,
     val dataInicio: Date,
+    val usuarioId: ObjectId,
     val etapas: List<Etapa> = emptyList()
 )
 data class Etapa(

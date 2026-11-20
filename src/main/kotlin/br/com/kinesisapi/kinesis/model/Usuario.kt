@@ -1,11 +1,11 @@
-package br.com.kinesisapi.kinesis.model;
+package br.com.kinesisapi.kinesis.model
 
 import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.mapping.Document
 import java.util.Date
 
 @Document(collection = "usuarios")
-data class usuario(
+data class Usuario(
     @Id
     val id: String? = null,
     val nome: String,
@@ -14,6 +14,7 @@ data class usuario(
     val tipoPerfil: String,
     val apelido: String,
     val email: String,
+    val dataCadastro: Date,
     val preferencias: Preferencias
 )
 
