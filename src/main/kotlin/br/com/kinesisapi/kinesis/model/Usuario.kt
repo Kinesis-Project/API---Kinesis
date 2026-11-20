@@ -14,7 +14,7 @@ data class Usuario(
     val tipoPerfil: String,
     val apelido: String,
     val email: String,
-    val dataCadastro: Date,
+    val dataCadastro: String,
     val preferencias: Preferencias
 )
 

@@ -3,9 +3,16 @@ package br.com.kinesisapi.kinesis.service
 import br.com.kinesisapi.kinesis.model.Usuario
 import br.com.kinesisapi.kinesis.repository.UsuarioRepository
 import org.springframework.stereotype.Service
-
+import br.com.kinesisapi.kinesis.dto.UsuarioRespostaDTO
+import br.com.kinesisapi.kinesis.dto.UsuarioCadastroDTO
+import br.com.kinesisapi.kinesis.model.Preferencias
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
+import java.util.Date
+import java.time.Instant
 @Service
-class usuarioService(
+class UsuarioService(
     private val usuarioRepository: UsuarioRepository
 ){
 
@@ -14,5 +21,96 @@ class usuarioService(
     }
     fun buscarPorId(id: String): Usuario?{
         return usuarioRepository.findById(id).orElse(null)
+    }
+
+    fun buscarRespostaPorId(id: String): UsuarioRespostaDTO? {
+
+        val usuario = usuarioRepository.findById(id).orElse(null)
+
+        if (usuario == null) {
+            return null
+        }
+
+        return UsuarioRespostaDTO(
+            id = usuario.id,
+            apelido = usuario.apelido
+        )
+    }
+
+    fun cadastrarUsuario(dados: UsuarioCadastroDTO): UsuarioRespostaDTO {
+
+        // 1. Organizar os dados recebidos
+        val nome = dados.nome.trim()
+        val apelido = dados.apelido.trim()
+        val email = dados.email.trim().lowercase()
+        val temaJornada = dados.temaJornada.trim()
+
+        // 2. Validar campos obrigatórios
+        require(nome.isNotBlank()) { "O nome é obrigatório." }
+        require(apelido.isNotBlank()) { "O apelido é obrigatório." }
+        require(temaJornada.isNotBlank()) { "O tema da jornada é obrigatório." }
+        require(email.contains("@") && email.substringAfter("@").contains(".")) {
+            "Informe um e-mail válido."
+        }
+
+        // 3. Verificar se o e-mail já existe
+        require(usuarioRepository.findByEmail(email) == null) {
+            "Este e-mail já está cadastrado."
+        }
+
+        // 4. Converter e validar a data de nascimento
+        val nascimento = try {
+            LocalDate.parse(dados.nascimento)
+        } catch (erro: DateTimeParseException) {
+            throw IllegalArgumentException(
+                "Use a data no formato AAAA-MM-DD."
+            )
+        }
+
+        require(!nascimento.isAfter(LocalDate.now())) {
+            "A data de nascimento não pode ser futura."
+        }
+
+        val tipoPerfil = dados.tipoPerfil.trim().lowercase()
+
+        require(
+            tipoPerfil in setOf("jornada_pessoal", "rede_apoio")
+        ) {
+            "Tipo de perfil inválido."
+        }
+
+        require(
+            temaJornada in setOf("alcool", "pornografia")
+        ) {
+            "Tema da jornada inválido."
+        }
+
+
+        // 5. Criar um usuário
+        val novoUsuario = Usuario(
+            id = null,
+            nome = nome,
+            nascimento = Date.from(
+                nascimento.atStartOfDay(ZoneOffset.UTC).toInstant()
+            ),
+            temaJornada = temaJornada,
+            tipoPerfil = tipoPerfil,
+            apelido = apelido,
+            email = email,
+            dataCadastro = Instant.now().toString(),
+            preferencias = Preferencias(
+                notificacoes = true,
+                tema = "claro"
+            )
+        )
+
+        // 6. Salvar no MongoDB
+        val usuarioSalvo = usuarioRepository.save(novoUsuario)
+
+        // 7. Preparar a resposta
+        return UsuarioRespostaDTO(
+            id = usuarioSalvo.id,
+            apelido = usuarioSalvo.apelido
+        )
     }
 }
