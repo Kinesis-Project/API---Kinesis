@@ -2,11 +2,13 @@ package br.com.kinesisapi.kinesis.model;
 
 import org.bson.types.ObjectId
 import org.springframework.data.annotation.Id
+import org.springframework.data.annotation.TypeAlias
 import org.springframework.data.mongodb.core.mapping.Document
 import java.util.Date
 
 @Document(collection = "jornadas")
-data class jornadas(
+@TypeAlias("br.com.kinesisapi.kinesis.model.jornadas")
+data class Jornada(
     @Id
     val id: String? = null,
     val tipoJornada: String,
