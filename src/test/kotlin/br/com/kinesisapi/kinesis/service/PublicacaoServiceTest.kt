@@ -1,0 +1,217 @@
+package br.com.kinesisapi.kinesis.service
+
+import br.com.kinesisapi.kinesis.dto.TEXTO_MAX_CARACTERES
+import br.com.kinesisapi.kinesis.exception.AcessoNegadoException
+import br.com.kinesisapi.kinesis.exception.ConteudoInvalidoException
+import br.com.kinesisapi.kinesis.exception.NaoAutenticadoException
+import br.com.kinesisapi.kinesis.exception.PublicacaoNaoEncontradaException
+import br.com.kinesisapi.kinesis.model.Publicacoes
+import br.com.kinesisapi.kinesis.model.StatusPublicacao
+import br.com.kinesisapi.kinesis.repository.Publicacoes_repository
+import org.bson.Document
+import org.bson.types.ObjectId
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.Pageable
+import org.springframework.data.mongodb.core.MongoTemplate
+import org.springframework.data.mongodb.core.query.Query
+import org.springframework.data.mongodb.core.query.Update
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PublicacaoServiceTest {
+
+    private val agora = Instant.parse("2026-11-24T12:00:00Z")
+    private val autorId = ObjectId("6aec7b8f6fc8ea786e7c1b97")
+    private val outroUsuarioId = ObjectId("6b00ccf082815026dfc07e63")
+    private val publicacaoId = "6aec7fdb6fc8ea786e7c1ba7"
+
+    private lateinit var repository: Publicacoes_repository
+    private lateinit var mongoTemplate: MongoTemplate
+    private lateinit var service: PublicacaoService
+
+    @BeforeEach
+    fun setUp() {
+        repository = mock(Publicacoes_repository::class.java)
+        mongoTemplate = mock(MongoTemplate::class.java)
+        service = PublicacaoService(repository, mongoTemplate, Clock.fixed(agora, ZoneOffset.UTC))
+
+        // Os dois usuários existem e têm apelido.
+        `when`(mongoTemplate.exists(qualquer(Query::class.java), igual("usuarios"))).thenReturn(true)
+        `when`(mongoTemplate.find(qualquer(Query::class.java), igual(Document::class.java), igual("usuarios")))
+            .thenReturn(listOf(Document("_id", autorId).append("apelido", "Esperanca27")))
+        `when`(repository.save(qualquer(Publicacoes::class.java))).thenAnswer { invocacao ->
+            val p = invocacao.getArgument<Publicacoes>(0)
+            if (p.id == null) p.copy(id = publicacaoId) else p
+        }
+    }
+
+    // ------------------------------------------------------------------ criar
+
+    @Test
+    fun `criar salva publicacao ativa com autor do header, texto sem espacos e data do servidor`() {
+        val resposta = service.criar(autorId.toHexString(), "   Hoje foi um bom dia.  ")
+
+        val captor = ArgumentCaptor.forClass(Publicacoes::class.java)
+        verify(repository).save(captor.capture())
+        val salva = captor.value
+        assertEquals("Hoje foi um bom dia.", salva.texto)
+        assertEquals(autorId, salva.usuarioId)
+        assertEquals(StatusPublicacao.ATIVA, salva.status)
+        assertEquals(0, salva.apoios)
+        assertEquals(agora, salva.dataCriacao)
+
+        assertEquals(publicacaoId, resposta.id)
+        assertEquals("Esperanca27", resposta.autor)
+        assertTrue(resposta.minha)
+    }
+
+    @Test
+    fun `criar rejeita texto vazio ou so com espacos`() {
+        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), "    ") }
+        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), null) }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `criar rejeita texto acima do limite`() {
+        val longo = "a".repeat(TEXTO_MAX_CARACTERES + 1)
+        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), longo) }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `criar aceita texto exatamente no limite`() {
+        service.criar(autorId.toHexString(), "a".repeat(TEXTO_MAX_CARACTERES))
+        verify(repository).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `sem header, header invalido ou usuario inexistente retorna nao autenticado`() {
+        assertThrows<NaoAutenticadoException> { service.criar(null, "texto") }
+        assertThrows<NaoAutenticadoException> { service.criar("abc", "texto") }
+
+        `when`(mongoTemplate.exists(qualquer(Query::class.java), igual("usuarios"))).thenReturn(false)
+        assertThrows<NaoAutenticadoException> { service.criar(autorId.toHexString(), "texto") }
+
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    // ---------------------------------------------------------------- remover
+
+    @Test
+    fun `autor consegue remover - exclusao logica`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
+
+        service.remover(autorId.toHexString(), publicacaoId)
+
+        val captor = ArgumentCaptor.forClass(Publicacoes::class.java)
+        verify(repository).save(captor.capture())
+        assertEquals(StatusPublicacao.REMOVIDA, captor.value.status)
+        verify(repository, never()).deleteById(ArgumentMatchers.anyString())
+    }
+
+    @Test
+    fun `outro usuario nao pode remover publicacao alheia`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
+
+        assertThrows<AcessoNegadoException> { service.remover(outroUsuarioId.toHexString(), publicacaoId) }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `remover publicacao inexistente ou ja removida retorna nao encontrada`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(null)
+        assertThrows<PublicacaoNaoEncontradaException> { service.remover(autorId.toHexString(), publicacaoId) }
+    }
+
+    // ----------------------------------------------------------------- apoiar
+
+    @Test
+    fun `apoiar usa update atomico que impede apoio duplicado`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA))
+            .thenReturn(publicacaoDoAutor())
+            .thenReturn(publicacaoDoAutor().copy(apoios = 1, apoiadores = setOf(outroUsuarioId)))
+
+        val resposta = service.apoiar(outroUsuarioId.toHexString(), publicacaoId)
+
+        val queryCaptor = ArgumentCaptor.forClass(Query::class.java)
+        val updateCaptor = ArgumentCaptor.forClass(Update::class.java)
+        verify(mongoTemplate).updateFirst(queryCaptor.capture(), updateCaptor.capture(), igual(Publicacoes::class.java))
+        assertEquals(Document("\$ne", outroUsuarioId), queryCaptor.value.queryObject["apoiadores"])
+        assertEquals(Document("apoios", 1), updateCaptor.value.updateObject["\$inc"])
+
+        assertEquals(1, resposta.apoios)
+        assertTrue(resposta.apoiadaPorMim)
+        assertFalse(resposta.minha)
+    }
+
+    // ----------------------------------------------------- privacidade / feed
+
+    @Test
+    fun `feed le somente o apelido do autor e nao expoe usuarioId`() {
+        `when`(repository.findByStatus(igual(StatusPublicacao.ATIVA), qualquer(Pageable::class.java)))
+            .thenReturn(PageImpl(listOf(publicacaoDoAutor())))
+
+        val pagina = service.listarFeed(outroUsuarioId.toHexString(), 0, 20)
+
+        val consultaCaptor = ArgumentCaptor.forClass(Query::class.java)
+        verify(mongoTemplate).find(consultaCaptor.capture(), igual(Document::class.java), igual("usuarios"))
+        assertEquals(Document("apelido", 1), consultaCaptor.value.fieldsObject)
+
+        val item = pagina.itens.single()
+        assertEquals("Esperanca27", item.autor)
+        assertFalse(item.minha)
+        assertFalse(item.toString().contains(autorId.toHexString()))
+    }
+
+    @Test
+    fun `tamanho de pagina e limitado`() {
+        var paginacaoUsada: Pageable? = null
+        `when`(repository.findByStatus(igual(StatusPublicacao.ATIVA), qualquer(Pageable::class.java)))
+            .thenAnswer { invocacao ->
+                paginacaoUsada = invocacao.getArgument(1)
+                PageImpl(emptyList<Publicacoes>())
+            }
+
+        service.listarFeed(autorId.toHexString(), -5, 10_000)
+
+        assertEquals(0, paginacaoUsada?.pageNumber)
+        assertEquals(PublicacaoService.TAMANHO_PAGINA_MAXIMO, paginacaoUsada?.pageSize)
+    }
+
+    // -------------------------------------------------------------- auxiliares
+
+    private fun publicacaoDoAutor() = Publicacoes(
+        id = publicacaoId,
+        texto = "Cada pequeno passo importa.",
+        dataCriacao = Instant.parse("2026-11-05T00:00:00Z"),
+        status = StatusPublicacao.ATIVA,
+        usuarioId = autorId,
+    )
+
+    /** `ArgumentMatchers.eq` retorna null, o que quebra parâmetros não-nulos em Kotlin. */
+    private fun <T> igual(valor: T): T {
+        ArgumentMatchers.eq(valor)
+        return valor
+    }
+
+    /** `ArgumentMatchers.any` retorna null, o que quebra parâmetros não-nulos em Kotlin. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> qualquer(tipo: Class<T>): T {
+        ArgumentMatchers.any(tipo)
+        return null as T
+    }
+}
