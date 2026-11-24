@@ -95,7 +95,10 @@ class UsuarioServiceTest {
         }
 
         // Chama a função
-        val resultado = service.cadastrarUsuario(dados)
+        val resultado = service.cadastrarUsuario(
+            dados = dados,
+            firebaseUid = "firebase-uid-teste"
+        )
 
         // Confere a resposta
         assertEquals("123", resultado.id)
@@ -134,13 +137,91 @@ class UsuarioServiceTest {
         ).thenReturn(usuarioExistente)
 
         val erro = assertFailsWith<EmailJaCadastradoException> {
-            service.cadastrarUsuario(dados)
+            service.cadastrarUsuario(
+                dados = dados,
+                firebaseUid = "firebase-uid-teste"
+            )
         }
 
         assertEquals(
             "Este e-mail já está cadastrado.",
             erro.message
         )
+    }
+
+    @Test
+    fun buscarPerfilPeloFirebaseUid() {
+
+        val uid = "firebase-uid-teste"
+
+        val usuario = Usuario(
+            id = "123",
+            nome = "Ana Silva",
+            nascimento = Date(0),
+            temaJornada = "alcool",
+            tipoPerfil = "jornada_pessoal",
+            apelido = "Ana",
+            email = "ana@example.com",
+            dataCadastro = "2026-11-24T00:00:00Z",
+            preferencias = Preferencias(
+                notificacoes = true,
+                tema = "claro"
+            ),
+            firebaseUid = uid
+        )
+
+        Mockito.`when`(
+            repository.findByFirebaseUid(uid)
+        ).thenReturn(usuario)
+
+        val resultado = service.buscarMeuPerfil(uid)
+
+        assertNotNull(resultado)
+        assertEquals("123", resultado.id)
+        assertEquals("Ana", resultado.apelido)
+
+        Mockito.verify(repository).findByFirebaseUid(uid)
+    }
+
+    @Test
+    fun naoRetornarPerfilParaFirebaseUidDesconhecido() {
+
+        val uid = "firebase-uid-desconhecido"
+
+        Mockito.`when`(
+            repository.findByFirebaseUid(uid)
+        ).thenReturn(null)
+
+        val resultado = service.buscarMeuPerfil(uid)
+
+        assertNull(resultado)
+    }
+
+    @Test
+    fun naoPermitirCadastroSemFirebaseUid() {
+
+        val dados = UsuarioCadastroDTO(
+            nome = "Ana Silva",
+            apelido = "Ana",
+            email = "ana@example.com",
+            nascimento = "2000-05-15",
+            temaJornada = "alcool",
+            tipoPerfil = "jornada_pessoal"
+        )
+
+        val erro = assertFailsWith<IllegalArgumentException> {
+            service.cadastrarUsuario(
+                dados = dados,
+                firebaseUid = ""
+            )
+        }
+
+        assertEquals(
+            "O Firebase UID é obrigatório.",
+            erro.message
+        )
+
+        Mockito.verifyNoInteractions(repository)
     }
 
 }

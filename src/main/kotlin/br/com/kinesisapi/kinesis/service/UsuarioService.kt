@@ -13,6 +13,7 @@ import java.time.format.DateTimeParseException
 import java.util.Date
 import java.time.Instant
 
+
 @Service
 class UsuarioService(
     private val usuarioRepository: UsuarioRepository
@@ -40,13 +41,23 @@ class UsuarioService(
         )
     }
 
-    fun cadastrarUsuario(dados: UsuarioCadastroDTO): UsuarioRespostaDTO {
 
+    fun cadastrarUsuario(
+        dados: UsuarioCadastroDTO,
+        firebaseUid: String
+    ): UsuarioRespostaDTO {
+
+        require(firebaseUid.isNotBlank()) {
+            "O Firebase UID é obrigatório."
+        }
+
+        // Mantenha aqui o restante do código existente.
         // 1. Organizar os dados recebidos
         val nome = dados.nome.trim()
         val apelido = dados.apelido.trim()
         val email = dados.email.trim().lowercase()
         val temaJornada = dados.temaJornada.trim()
+
 
         // 2. Validar campos obrigatórios
         require(nome.isNotBlank()) { "O nome é obrigatório." }
@@ -106,7 +117,8 @@ class UsuarioService(
             preferencias = Preferencias(
                 notificacoes = true,
                 tema = "claro"
-            )
+            ),
+            firebaseUid = firebaseUid
         )
 
         // 6. Salvar no MongoDB
@@ -118,4 +130,16 @@ class UsuarioService(
             apelido = usuarioSalvo.apelido
         )
     }
+
+    fun buscarMeuPerfil(firebaseUid: String): UsuarioRespostaDTO? {
+
+        val usuario = usuarioRepository.findByFirebaseUid(firebaseUid)
+            ?: return null
+
+        return UsuarioRespostaDTO(
+            id = usuario.id,
+            apelido = usuario.apelido
+        )
+    }
+
 }
