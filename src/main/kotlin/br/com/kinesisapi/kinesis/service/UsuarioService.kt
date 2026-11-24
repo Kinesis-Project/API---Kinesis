@@ -5,21 +5,24 @@ import br.com.kinesisapi.kinesis.repository.UsuarioRepository
 import org.springframework.stereotype.Service
 import br.com.kinesisapi.kinesis.dto.UsuarioRespostaDTO
 import br.com.kinesisapi.kinesis.dto.UsuarioCadastroDTO
+import br.com.kinesisapi.kinesis.exception.EmailJaCadastradoException
 import br.com.kinesisapi.kinesis.model.Preferencias
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 import java.util.Date
 import java.time.Instant
+
 @Service
 class UsuarioService(
     private val usuarioRepository: UsuarioRepository
-){
+) {
 
     fun criarSaudacao(apelido: String): String {
         return "Olá, $apelido! Bem-vindo ao Kinesis!"
     }
-    fun buscarPorId(id: String): Usuario?{
+
+    fun buscarPorId(id: String): Usuario? {
         return usuarioRepository.findById(id).orElse(null)
     }
 
@@ -54,9 +57,11 @@ class UsuarioService(
         }
 
         // 3. Verificar se o e-mail já existe
-        require(usuarioRepository.findByEmail(email) == null) {
-            "Este e-mail já está cadastrado."
+
+        if (usuarioRepository.findByEmail(email) != null) {
+            throw EmailJaCadastradoException()
         }
+
 
         // 4. Converter e validar a data de nascimento
         val nascimento = try {

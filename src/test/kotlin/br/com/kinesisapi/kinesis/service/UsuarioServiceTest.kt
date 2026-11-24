@@ -12,6 +12,7 @@ import kotlin.test.assertNull
 import java.util.Date
 import java.util.Optional
 import br.com.kinesisapi.kinesis.dto.UsuarioCadastroDTO
+import br.com.kinesisapi.kinesis.exception.EmailJaCadastradoException
 import kotlin.test.assertFailsWith
 
 class UsuarioServiceTest {
@@ -132,7 +133,7 @@ class UsuarioServiceTest {
             repository.findByEmail("ana@example.com")
         ).thenReturn(usuarioExistente)
 
-        val erro = assertFailsWith<IllegalArgumentException> {
+        val erro = assertFailsWith<EmailJaCadastradoException> {
             service.cadastrarUsuario(dados)
         }
 
