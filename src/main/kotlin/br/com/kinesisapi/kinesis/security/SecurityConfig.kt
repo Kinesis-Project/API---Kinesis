@@ -30,10 +30,8 @@ class SecurityConfig(
             .formLogin { it.disable() }
             .httpBasic { it.disable() }
             .exceptionHandling {
-                it.authenticationEntryPoint { _, response, _ ->
-                    response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED
-                    )
+                it.authenticationEntryPoint { request, response, _ ->
+                    JornadaAutenticacaoErro.responder(request, response)
                 }
             }
             .authorizeHttpRequests { regras ->
@@ -57,6 +55,8 @@ class SecurityConfig(
                     HttpMethod.POST,
                     "/api/usuarios/me"
                 ).authenticated()
+
+                regras.requestMatchers("/api/jornadas", "/api/jornadas/**").authenticated()
 
                 // As demais rotas continuam bloqueadas
                 regras.anyRequest().denyAll()

@@ -1,0 +1,69 @@
+{
+    "tema":  "alcool",
+    "nome":  "Trilha Álcool",
+    "versaoTrilha":  1,
+    "descricao":  "Observe como o álcool aparece na sua rotina e prepare escolhas para situações do dia a dia.",
+    "etapas":  [
+                   {
+                       "descricao":  "Organize o ambiente para facilitar uma escolha sua.",
+                       "id":  "barreira_atrito",
+                       "xpRecompensa":  50,
+                       "ordem":  1,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Tire bebidas alcoólicas do alcance imediato.",
+                                           "marcada":  false,
+                                           "id":  "guardar_bebida"
+                                       },
+                                       {
+                                           "texto":  "Deixe uma garrafa de água ao alcance.",
+                                           "marcada":  false,
+                                           "id":  "preparar_agua"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Barreira de Atrito"
+                   },
+                   {
+                       "descricao":  "Prepare uma resposta para quando alguém oferecer uma bebida.",
+                       "id":  "simulador_social",
+                       "xpRecompensa":  50,
+                       "ordem":  2,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Escolha uma bebida sem álcool que você gostaria de pedir.",
+                                           "marcada":  false,
+                                           "id":  "escolher_bebida"
+                                       },
+                                       {
+                                           "texto":  "Ensaie uma frase que soe natural para você, como “Hoje vou ficar na água”.",
+                                           "marcada":  false,
+                                           "id":  "ensaiar_resposta"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Simulador Social"
+                   },
+                   {
+                       "descricao":  "Reconheça um momento de vontade e escolha a quem recorrer.",
+                       "id":  "onda_fissura",
+                       "xpRecompensa":  50,
+                       "ordem":  3,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Identifique uma situação em que costuma sentir vontade de beber.",
+                                           "marcada":  false,
+                                           "id":  "reconhecer_situacao"
+                                       },
+                                       {
+                                           "texto":  "Escolha alguém com quem você se sentiria à vontade para conversar nesse momento.",
+                                           "marcada":  false,
+                                           "id":  "escolher_apoio"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Onda da Fissura"
+                   }
+               ],
+    "tipoJornada":  "trilha_transformacao"
+}

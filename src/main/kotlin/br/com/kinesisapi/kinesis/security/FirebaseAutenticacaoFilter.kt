@@ -29,32 +29,24 @@ class FirebaseAuthenticationFilter(
         }
 
         if (!authorization.startsWith("Bearer ", ignoreCase = true)) {
-            response.sendError(
-                HttpServletResponse.SC_UNAUTHORIZED
-            )
+            JornadaAutenticacaoErro.responder(request, response)
             return
         }
 
         val idToken = authorization.substring(7).trim()
 
         if (idToken.isBlank()) {
-            response.sendError(
-                HttpServletResponse.SC_UNAUTHORIZED
-            )
+            JornadaAutenticacaoErro.responder(request, response)
             return
         }
 
         val uid = try {
             tokenService.verificarEObterUid(idToken)
         } catch (erro: FirebaseAuthException) {
-            response.sendError(
-                HttpServletResponse.SC_UNAUTHORIZED
-            )
+            JornadaAutenticacaoErro.responder(request, response)
             return
         } catch (erro: IllegalArgumentException) {
-            response.sendError(
-                HttpServletResponse.SC_UNAUTHORIZED
-            )
+            JornadaAutenticacaoErro.responder(request, response)
             return
         }
 

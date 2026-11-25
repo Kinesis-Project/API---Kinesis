@@ -1,0 +1,69 @@
+{
+    "tema":  "ambos",
+    "nome":  "Ambos os Caminhos",
+    "versaoTrilha":  1,
+    "descricao":  "Observe situações ligadas ao álcool e ao uso de pornografia e monte um plano de rotina que considere os dois temas.",
+    "etapas":  [
+                   {
+                       "descricao":  "Reconheça em que momentos cada hábito aparece na sua rotina.",
+                       "id":  "mapear_contextos",
+                       "xpRecompensa":  50,
+                       "ordem":  1,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Identifique uma situação em que costuma surgir a vontade de beber.",
+                                           "marcada":  false,
+                                           "id":  "situacao_alcool"
+                                       },
+                                       {
+                                           "texto":  "Identifique uma situação em que o uso de pornografia ocupa mais tempo do que você gostaria.",
+                                           "marcada":  false,
+                                           "id":  "situacao_tela"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Meus Dois Contextos"
+                   },
+                   {
+                       "descricao":  "Prepare uma opção prática para cada contexto.",
+                       "id":  "preparar_alternativas",
+                       "xpRecompensa":  50,
+                       "ordem":  2,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Escolha uma bebida sem álcool de que você goste para um encontro.",
+                                           "marcada":  false,
+                                           "id":  "alternativa_encontro"
+                                       },
+                                       {
+                                           "texto":  "Escolha algo que gostaria de fazer no próximo intervalo longe da tela.",
+                                           "marcada":  false,
+                                           "id":  "alternativa_tela"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Duas Alternativas"
+                   },
+                   {
+                       "descricao":  "Reúna uma escolha para hoje e uma forma de pedir apoio.",
+                       "id":  "montar_plano",
+                       "xpRecompensa":  50,
+                       "ordem":  3,
+                       "tarefas":  [
+                                       {
+                                           "texto":  "Escolha qual das alternativas preparadas você quer experimentar primeiro.",
+                                           "marcada":  false,
+                                           "id":  "escolher_passo"
+                                       },
+                                       {
+                                           "texto":  "Pense em uma frase para pedir companhia ou conversar com alguém de confiança.",
+                                           "marcada":  false,
+                                           "id":  "preparar_pedido"
+                                       }
+                                   ],
+                       "duracaoSegundos":  45,
+                       "nome":  "Meu Próximo Passo"
+                   }
+               ],
+    "tipoJornada":  "trilha_transformacao"
+}
