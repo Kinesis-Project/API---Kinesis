@@ -18,50 +18,61 @@ class JornadaControllerTest {
     private val autenticacao = UsernamePasswordAuthenticationToken("uid-a", null, emptyList())
 
     @Test
-    fun fluxoHttpConcluiRepeteConsultaEImpedeOutraTrilha() {
+    fun fluxoHttpAcumulaMarcacoesConcluiCom200XpEPermiteOutraTrilha() {
         val criada = mvc.perform(post("/api/jornadas").principal(autenticacao)
             .contentType(MediaType.APPLICATION_JSON).content("""{"tema":"ambos"}"""))
             .andReturn().response
         assertEquals(201, criada.status)
         val id = f.mapper.readTree(criada.contentAsString)["id"].asString()
         var ultimaResposta: JsonNode? = null
-        f.catalogo.obter("ambos").etapas.forEach { etapa ->
+        f.catalogo.obter("ambos").etapas.forEachIndexed { indice, etapa ->
             val detalhe = mvc.perform(get("/api/jornadas/$id/etapas/${etapa.id}").principal(autenticacao))
                 .andReturn().response
             assertEquals(200, detalhe.status)
-            assertEquals(2, f.mapper.readTree(detalhe.contentAsString)["tarefas"].size())
-            val concluida = mvc.perform(put("/api/jornadas/$id/etapas/${etapa.id}/conclusao")
+            val jsonDetalhe = f.mapper.readTree(detalhe.contentAsString)
+            assertEquals(3, jsonDetalhe["tarefas"].size())
+            assertEquals(604800, jsonDetalhe["duracaoSegundos"].intValue())
+            val parcial = mvc.perform(put("/api/jornadas/$id/etapas/${etapa.id}/conclusao")
                 .principal(autenticacao).contentType(MediaType.APPLICATION_JSON)
                 .content("""{"tarefasMarcadas":["${etapa.tarefas.first().id}"]}"""))
                 .andReturn().response
+            assertEquals(409, parcial.status)
+            assertEquals("TAREFAS_PENDENTES", f.mapper.readTree(parcial.contentAsString)["codigo"].asString())
+            val restantes = etapa.tarefas.drop(1).map { it.id }
+            val concluida = mvc.perform(put("/api/jornadas/$id/etapas/${etapa.id}/conclusao")
+                .principal(autenticacao).contentType(MediaType.APPLICATION_JSON)
+                .content(f.mapper.writeValueAsString(mapOf("tarefasMarcadas" to restantes))))
+                .andReturn().response
             assertEquals(200, concluida.status)
             ultimaResposta = f.mapper.readTree(concluida.contentAsString)
+            assertEquals((indice + 1) * 25, ultimaResposta["progresso"].intValue())
         }
-        val repetida = mvc.perform(put("/api/jornadas/$id/etapas/montar_plano/conclusao")
+        val repetida = mvc.perform(put("/api/jornadas/$id/etapas/ambos-e04/conclusao")
             .principal(autenticacao).contentType(MediaType.APPLICATION_JSON)
-            .content("""{"tarefasMarcadas":["preparar_pedido"]}""")).andReturn().response
+            .content("""{"tarefasMarcadas":[]}""")).andReturn().response
         val atual = mvc.perform(get("/api/jornadas/atual").principal(autenticacao)).andReturn().response
         listOf(requireNotNull(ultimaResposta), f.mapper.readTree(repetida.contentAsString),
             f.mapper.readTree(atual.contentAsString)).forEach { resposta ->
-            assertEquals(150, resposta["xp"].intValue())
+            assertEquals(200, resposta["xp"].intValue())
             assertEquals(100, resposta["progresso"].intValue())
             assertEquals("concluida", resposta["status"].asString())
-            assertTrue(resposta.has("faseAtual"))
-            assertTrue(resposta["faseAtual"].isNull)
+            assertEquals(4, resposta["faseAtual"].intValue())
             assertFalse(resposta.has("usuarioId"))
             assertFalse(resposta.has("firebaseUid"))
-            assertEquals(3, resposta["etapas"].size())
+            assertEquals(4, resposta["etapas"].size())
             assertTrue(resposta["etapas"].all { !it.has("tarefas") })
         }
         assertEquals(200, repetida.status)
         assertEquals(200, atual.status)
-        val reinicio = mvc.perform(post("/api/jornadas").principal(autenticacao)
+        val nova = mvc.perform(post("/api/jornadas").principal(autenticacao)
             .contentType(MediaType.APPLICATION_JSON).content("""{"tema":"alcool"}"""))
             .andReturn().response
-        assertEquals(409, reinicio.status)
-        assertEquals("REINICIO_INDISPONIVEL", f.mapper.readTree(reinicio.contentAsString)["codigo"].asString())
+        assertEquals(201, nova.status)
+        assertNotEquals(id, f.mapper.readTree(nova.contentAsString)["id"].asString())
+        assertEquals(0, f.mapper.readTree(nova.contentAsString)["xp"].intValue())
+        assertEquals(2, f.jornadas.dados.size)
+        assertEquals(200, f.jornadas.dados[id]?.xp)
     }
-
     @Test
     fun jsonInvalidoCampoAusenteETipoIncorretoRetornam400() {
         listOf("{", "{}", """{"tema":null}""", """{"tema":"inexistente"}""").forEach { corpo ->
@@ -89,10 +100,10 @@ class JornadaControllerTest {
             .contentType(MediaType.APPLICATION_JSON).content("""{"tema":"alcool"}"""))
             .andReturn().response
         val id = f.mapper.readTree(criada.contentAsString)["id"].asString()
-        val resposta = mvc.perform(put("/api/jornadas/$id/etapas/barreira_atrito/conclusao")
+        val resposta = mvc.perform(put("/api/jornadas/$id/etapas/alcool-e01/conclusao")
             .principal(UsernamePasswordAuthenticationToken("uid-b", null, emptyList()))
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"tarefasMarcadas":["guardar_bebida"],"usuarioId":"${f.usuarioId}"}"""))
+            .content("""{"tarefasMarcadas":["alcool-e01-t01"],"usuarioId":"${f.usuarioId}"}"""))
             .andReturn().response
         assertEquals(404, resposta.status)
         assertEquals(0, f.service.atual("uid-a").xp)

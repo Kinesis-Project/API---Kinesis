@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.data.mongodb.core.MongoTemplate
+import org.springframework.data.mongodb.core.index.Index
+import org.springframework.data.mongodb.core.index.IndexDefinition
+import org.springframework.data.mongodb.core.index.IndexOperations
 import org.springframework.data.mongodb.core.convert.*
 import org.springframework.data.mongodb.core.mapping.MongoMappingContext
 import org.springframework.data.mongodb.core.query.Query
@@ -111,7 +114,7 @@ class JornadaPersistenciaTest {
         assertTrue(consulta.etapas.single().concluida)
         assertEquals(100, consulta.progresso)
         assertEquals("concluida", consulta.status)
-        assertNull(consulta.faseAtual)
+        assertEquals(4, consulta.faseAtual)
         assertEquals(0, consulta.xp)
         val repetida = f.service.concluir("uid-a", consulta.id, consulta.etapas.single().id,
             br.com.kinesisapi.kinesis.dto.ConcluirEtapaDTO(emptyList()))
@@ -120,23 +123,31 @@ class JornadaPersistenciaTest {
         assertEquals(original, documento.toJson())
     }
     @Test
-    fun insercaoConcorrenteUsaMesmoIdOpacoSemCriarIndices() {
+    fun insercaoConcorrenteGaranteUmaAtivaEPermiteOutraAposConclusao() {
         val f = JornadaFixture()
         val mongo = Mockito.mock(MongoTemplate::class.java)
+        val indices = Mockito.mock(IndexOperations::class.java)
+        Mockito.`when`(mongo.indexOps("jornadas")).thenReturn(indices)
+        Mockito.`when`(indices.createIndex(Mockito.any(IndexDefinition::class.java) ?: Index()))
+            .thenReturn("jornada_ativa_por_usuario")
         val documentos = ConcurrentHashMap<String, Jornada>()
+        val trava = Any()
         val jornada = Jornada(tipoJornada = "trilha_transformacao", tema = "alcool", nome = "Fictícia",
             descricao = "Fictícia", progresso = 0, status = "em_andamento", dataInicio = Date(0),
             usuarioId = f.usuarioId, etapas = f.catalogo.obter("alcool").etapas)
         Mockito.`when`(mongo.insert(Mockito.any(Jornada::class.java) ?: jornada)).thenAnswer { invocacao ->
             val valor = invocacao.getArgument<Jornada>(0)
-            if (documentos.putIfAbsent(requireNotNull(valor.id), valor) != null)
-                throw DuplicateKeyException("duplicação fictícia")
-            valor
+            synchronized(trava) {
+                if (documentos.values.any { it.usuarioId == valor.usuarioId && it.status == "em_andamento" })
+                    throw DuplicateKeyException("jornada ativa fictícia")
+                documentos[requireNotNull(valor.id)] = valor
+                valor
+            }
         }
         Mockito.`when`(mongo.exists(Mockito.any(Query::class.java) ?: Query(),
             Mockito.eq("jornadas") ?: "jornadas")).thenAnswer { invocacao ->
             val filtro = invocacao.getArgument<Query>(0).queryObject
-            documentos[(filtro["_id"] as ObjectId).toHexString()]?.usuarioId == filtro["usuarioId"]
+            documentos.values.any { it.usuarioId == filtro["usuarioId"] && it.status == filtro["status"] }
         }
         val repository = JornadaOperacoesImpl(mongo)
         val executor = Executors.newFixedThreadPool(8)
@@ -144,13 +155,23 @@ class JornadaPersistenciaTest {
             val resultados = executor.invokeAll((1..24).map { Callable { repository.inserirSeAusente(jornada) } })
                 .map { it.get() }
             assertEquals(1, resultados.count { it })
-            assertEquals(1, documentos.size)
-            assertNotEquals(f.usuarioId.toHexString(), documentos.keys.single())
-            assertTrue(repository.inserirSeAusente(jornada.copy(usuarioId = f.outroId)))
+            val antigaId = documentos.keys.single()
+            val concluida = documentos.getValue(antigaId).copy(status = "concluida", progresso = 100, xp = 200,
+                etapas = jornada.etapas.map { it.copy(status = true, tarefas = it.tarefas.map { t -> t.copy(marcada = true) }) })
+            documentos[antigaId] = concluida
+            assertTrue(repository.inserirSeAusente(jornada))
             assertEquals(2, documentos.size)
+            assertEquals(concluida, documentos[antigaId])
+            assertEquals(1, documentos.values.count { it.status == "em_andamento" })
+            assertTrue(repository.inserirSeAusente(jornada.copy(usuarioId = f.outroId)))
+            assertEquals(3, documentos.size)
+            val indice = Mockito.mockingDetails(indices).invocations.first { it.method.name == "createIndex" }
+                .getArgument<IndexDefinition>(0)
+            assertEquals(1, indice.indexKeys["usuarioId"])
+            assertEquals(true, indice.indexOptions["unique"])
+            assertEquals("em_andamento", (indice.indexOptions["partialFilterExpression"] as Document)["status"])
         } finally { executor.shutdownNow() }
     }
-
     @Test
     fun atualizacaoAntigaComparaBsonOriginalEPreservaCamposExtras() {
         val mongo = Mockito.mock(MongoTemplate::class.java)
@@ -213,7 +234,7 @@ class JornadaPersistenciaTest {
             Mockito.any(Update::class.java) ?: Update(), Mockito.eq("jornadas") ?: "jornadas"))
             .thenAnswer {
                 escritas.incrementAndGet()
-                atual.set(Document().also { doc -> mapper.write(inicio.copy(xp = 50, progresso = 33,
+                atual.set(Document().also { doc -> mapper.write(inicio.copy(xp = 50, progresso = 25,
                     etapas = inicio.etapas.mapIndexed { indice, etapa ->
                         if (indice == 0) etapa.copy(status = true) else etapa
                     }), doc) })

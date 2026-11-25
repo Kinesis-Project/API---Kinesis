@@ -5,64 +5,104 @@
     "descricao":  "Observe como o álcool aparece na sua rotina e prepare escolhas para situações do dia a dia.",
     "etapas":  [
                    {
-                       "descricao":  "Organize o ambiente para facilitar uma escolha sua.",
-                       "id":  "barreira_atrito",
+                       "id":  "alcool-e01",
+                       "descricao":  "Identificar situações de consumo; reconhecer emoções; definir um objetivo pessoal",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Reconhecer",
                        "ordem":  1,
                        "tarefas":  [
                                        {
-                                           "texto":  "Tire bebidas alcoólicas do alcance imediato.",
-                                           "marcada":  false,
-                                           "id":  "guardar_bebida"
+                                           "id":  "alcool-e01-t01",
+                                           "texto":  "Identificar situações de consumo",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Deixe uma garrafa de água ao alcance.",
-                                           "marcada":  false,
-                                           "id":  "preparar_agua"
+                                           "id":  "alcool-e01-t02",
+                                           "texto":  "reconhecer emoções",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e01-t03",
+                                           "texto":  "definir um objetivo pessoal",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Barreira de Atrito"
+                                   ]
                    },
                    {
-                       "descricao":  "Prepare uma resposta para quando alguém oferecer uma bebida.",
-                       "id":  "simulador_social",
+                       "id":  "alcool-e02",
+                       "descricao":  "Escolher pessoa de confiança; conhecer serviços de apoio; preparar plano pessoal",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Construir apoio",
                        "ordem":  2,
                        "tarefas":  [
                                        {
-                                           "texto":  "Escolha uma bebida sem álcool que você gostaria de pedir.",
-                                           "marcada":  false,
-                                           "id":  "escolher_bebida"
+                                           "id":  "alcool-e02-t01",
+                                           "texto":  "Escolher pessoa de confiança",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Ensaie uma frase que soe natural para você, como “Hoje vou ficar na água”.",
-                                           "marcada":  false,
-                                           "id":  "ensaiar_resposta"
+                                           "id":  "alcool-e02-t02",
+                                           "texto":  "conhecer serviços de apoio",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e02-t03",
+                                           "texto":  "preparar plano pessoal",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Simulador Social"
+                                   ]
                    },
                    {
-                       "descricao":  "Reconheça um momento de vontade e escolha a quem recorrer.",
-                       "id":  "onda_fissura",
+                       "id":  "alcool-e03",
+                       "descricao":  "Identificar atividade alternativa; praticar pausa consciente; pedir apoio quando necessário",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Praticar alternativas",
                        "ordem":  3,
                        "tarefas":  [
                                        {
-                                           "texto":  "Identifique uma situação em que costuma sentir vontade de beber.",
-                                           "marcada":  false,
-                                           "id":  "reconhecer_situacao"
+                                           "id":  "alcool-e03-t01",
+                                           "texto":  "Identificar atividade alternativa",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Escolha alguém com quem você se sentiria à vontade para conversar nesse momento.",
-                                           "marcada":  false,
-                                           "id":  "escolher_apoio"
+                                           "id":  "alcool-e03-t02",
+                                           "texto":  "praticar pausa consciente",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e03-t03",
+                                           "texto":  "pedir apoio quando necessário",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Onda da Fissura"
+                                   ]
+                   },
+                   {
+                       "id":  "alcool-e04",
+                       "descricao":  "Reconhecer avanços; planejar próxima semana; preparar estratégias para dificuldades",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Continuar",
+                       "ordem":  4,
+                       "tarefas":  [
+                                       {
+                                           "id":  "alcool-e04-t01",
+                                           "texto":  "Reconhecer avanços",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e04-t02",
+                                           "texto":  "planejar próxima semana",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e04-t03",
+                                           "texto":  "preparar estratégias para dificuldades",
+                                           "marcada":  false
+                                       }
+                                   ]
                    }
                ],
     "tipoJornada":  "trilha_transformacao"

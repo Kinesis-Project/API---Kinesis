@@ -20,19 +20,27 @@ class JornadaService(
     fun iniciar(uid: String?, entrada: IniciarJornadaDTO): JornadaAtualDTO {
         val usuarioId = resolverUsuario(uid)
         val trilha = catalogo.obter(entrada.tema)
-        jornadas.findFirstByUsuarioIdOrderByDataInicioDescIdDesc(usuarioId)?.let { impedirReinicio(it) }
+        val existentes = jornadas.findByUsuarioId(usuarioId)
+        existentes.forEach { existente ->
+            if (!estaConcluida(existente)) jornadaAtiva()
+        }
+        // Conclusões legadas inferidas pelas etapas devem liberar o índice de ativa,
+        // preservando o documento e seu XP histórico, antes de iniciar outra jornada.
+        existentes.filter { it.status == "em_andamento" }.forEach { existente ->
+            jornadas.atualizarComControle(requireNotNull(existente.id), usuarioId) { atual ->
+                if (!estaConcluida(atual)) jornadaAtiva()
+                atual.copy(status = "concluida", progresso = 100)
+            }
+        }
         val jornada = Jornada(
+            id = ObjectId().toHexString(),
             tipoJornada = trilha.tipoJornada, tema = trilha.tema, nome = trilha.nome,
             descricao = trilha.descricao, progresso = 0, status = "em_andamento",
             dataInicio = Date(), usuarioId = usuarioId, etapas = trilha.etapas,
             versaoTrilha = trilha.versaoTrilha, xp = 0
         )
-        if (!jornadas.inserirSeAusente(jornada)) {
-            jornadas.findFirstByUsuarioIdOrderByDataInicioDescIdDesc(usuarioId)?.let { impedirReinicio(it) }
-            error("Não foi possível recuperar a jornada existente.")
-        }
-        return dto(jornadas.findFirstByUsuarioIdOrderByDataInicioDescIdDesc(usuarioId)
-            ?: error("Não foi possível recuperar a jornada criada."))
+        if (!jornadas.inserirSeAusente(jornada)) jornadaAtiva()
+        return dto(jornada)
     }
 
     fun atual(uid: String?): JornadaAtualDTO {
@@ -61,16 +69,21 @@ class JornadaService(
             if (atual?.id != etapa.id) throw JornadaException(409, "ETAPA_FORA_DE_ORDEM",
                 "Conclua a etapa atual antes de avançar.")
             val selecionadas = entrada.tarefasMarcadas.toSet()
-            if (selecionadas.isEmpty() || selecionadas.any { idTarefa ->
+            if (selecionadas.any { idTarefa ->
                     etapa.tarefas.none { it.id == idTarefa }
                 }) throw JornadaException(400, "DADOS_INVALIDOS", "Informe ao menos uma tarefa válida da etapa.")
+            val tarefas = etapa.tarefas.map { it.copy(marcada = it.marcada || it.id in selecionadas) }
+            val concluida = tarefas.isNotEmpty() && tarefas.all { it.marcada }
             val etapas = jornada.etapas.map { item ->
-                if (item.id == etapaId) item.copy(status = true,
-                    tarefas = item.tarefas.map { it.copy(marcada = it.id in selecionadas) }) else item
+                if (item.id == etapaId) item.copy(status = concluida, tarefas = tarefas) else item
             }
-            jornada.copy(etapas = etapas, xp = jornada.xp + etapa.xpRecompensa,
+            jornada.copy(etapas = etapas, xp = jornada.xp + if (concluida) etapa.xpRecompensa else 0,
                 progresso = progresso(etapas), status = if (etapas.all { it.status }) "concluida" else "em_andamento")
         } ?: naoEncontrada()
+        // A marcação parcial já foi persistida atomicamente. O erro não a desfaz.
+        if (!normalizar(atualizada).etapas.first { it.id == etapaId }.status && !estaConcluida(atualizada)) {
+            throw JornadaException(409, "TAREFAS_PENDENTES", "Marque todas as tarefas da etapa para concluir.")
+        }
         return dto(atualizada)
     }
 
@@ -86,31 +99,40 @@ class JornadaService(
         if (id.isBlank()) throw JornadaException(400, "DADOS_INVALIDOS", "ID de jornada inválido.")
     }
 
-    private fun impedirReinicio(jornada: Jornada): Nothing {
-        if (jornada.status.equals("concluida", ignoreCase = true) ||
-            (jornada.etapas.isNotEmpty() && jornada.etapas.all { it.status })) {
-            throw JornadaException(409, "REINICIO_INDISPONIVEL",
-                "Sua jornada já foi concluída. Você pode consultá-la em Minha jornada.")
-        }
+    private fun jornadaAtiva(): Nothing =
         throw JornadaException(409, "JORNADA_ATIVA_EXISTENTE", "Você já possui uma jornada ativa.")
-    }
+
+    private fun estaConcluida(jornada: Jornada): Boolean =
+        jornada.status.equals("concluida", true) ||
+            (jornada.etapas.isNotEmpty() && jornada.etapas.all { it.status })
 
     internal fun normalizar(jornada: Jornada): Jornada {
         val trilha = catalogo.buscar(jornada.tema, jornada.versaoTrilha)
+        val arquivada = estaConcluida(jornada)
+        // Jornadas com conteúdo já definido são snapshots: não substituir suas missões.
+        val snapshotCompleto = jornada.etapas.isNotEmpty() && jornada.etapas.all {
+            it.id.isNotBlank() && it.ordem > 0 && it.tarefas.isNotEmpty()
+        }
         val etapas = jornada.etapas.mapIndexed { indice, etapa ->
-            val referencia = trilha?.etapas?.firstOrNull {
+            val correspondencia = trilha?.etapas?.firstOrNull {
                 (etapa.id.isNotBlank() && it.id == etapa.id) || it.nome == etapa.nome
             }
+            // Sem ID/nome correspondente, a posição original define a fase legada.
+            // Nome, descrição, conclusão e marcações já existentes são preservados.
+            val referencia = correspondencia ?: if (!arquivada && !snapshotCompleto)
+                trilha?.etapas?.getOrNull(indice) else null
             etapa.copy(
-                id = etapa.id.ifBlank { referencia?.id ?: "legado-e${indice + 1}" },
+                id = etapa.id.ifBlank { correspondencia?.id ?: "legado-e${indice + 1}" },
                 ordem = etapa.ordem.takeIf { it > 0 } ?: (indice + 1),
                 duracaoSegundos = if (etapa.id.isBlank()) referencia?.duracaoSegundos ?: etapa.duracaoSegundos else etapa.duracaoSegundos,
                 tarefas = if (etapa.tarefas.isEmpty()) referencia?.tarefas ?: emptyList() else etapa.tarefas
             )
-        }.sortedBy { it.ordem }
-        return jornada.copy(etapas = etapas)
+        }.toMutableList()
+        if (!arquivada && !snapshotCompleto && trilha != null) {
+            trilha.etapas.filter { nova -> etapas.none { it.ordem == nova.ordem } }.forEach { etapas.add(it) }
+        }
+        return jornada.copy(etapas = etapas.sortedBy { it.ordem })
     }
-
     private fun dto(armazenada: Jornada): JornadaAtualDTO {
         val jornada = normalizar(armazenada)
         val concluida = jornada.status.equals("concluida", true) ||
@@ -120,7 +142,7 @@ class JornadaService(
             if (concluida) 100 else progresso(jornada.etapas),
             if (concluida) "concluida" else "em_andamento",
             jornada.dataInicio.toInstant().atZone(ZoneOffset.UTC).toLocalDate().toString(), jornada.xp,
-            if (concluida) null else jornada.etapas.firstOrNull { !it.status }?.ordem,
+            if (concluida) 4 else jornada.etapas.firstOrNull { !it.status }?.ordem,
             jornada.etapas.map { EtapaResumoDTO(it.id, it.ordem, it.nome, it.descricao, it.status) }
         )
     }

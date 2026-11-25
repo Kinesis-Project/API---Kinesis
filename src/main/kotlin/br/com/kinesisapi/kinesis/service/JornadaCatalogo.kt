@@ -22,11 +22,11 @@ class JornadaCatalogo(mapper: JsonMapper) {
             mapper.readValue(it, TrilhaCatalogo::class.java)
         }
         require(trilha.tema == tema && trilha.versaoTrilha == 1)
-        require(trilha.etapas.map { it.ordem } == listOf(1, 2, 3))
-        require(trilha.etapas.map { it.id }.distinct().size == 3)
+        require(trilha.etapas.map { it.ordem } == listOf(1, 2, 3, 4))
+        require(trilha.etapas.map { it.id }.distinct().size == 4)
         require(trilha.etapas.all { etapa ->
-            etapa.duracaoSegundos == 45 && etapa.xpRecompensa == 50 &&
-                etapa.tarefas.size == 2 && etapa.tarefas.map { it.id }.distinct().size == 2 &&
+            etapa.duracaoSegundos == 604800 && etapa.xpRecompensa == 50 &&
+                etapa.tarefas.size == 3 && etapa.tarefas.map { it.id }.distinct().size == 3 &&
                 etapa.tarefas.none { it.marcada }
         })
         trilha

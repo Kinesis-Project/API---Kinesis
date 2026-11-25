@@ -8,26 +8,28 @@ import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
 import org.springframework.data.mongodb.core.query.Query
 import org.springframework.data.mongodb.core.query.Update
-import java.security.MessageDigest
+import org.springframework.data.domain.Sort
+import org.springframework.data.mongodb.core.index.Index
+import org.springframework.data.mongodb.core.index.PartialIndexFilter
 
 class JornadaOperacoesImpl(private val mongo: MongoTemplate) : JornadaOperacoes {
     override fun inserirSeAusente(jornada: Jornada): Boolean {
-        // A V1 permite uma única jornada, inclusive após a conclusão. O _id opaco e
-        // determinístico utiliza a unicidade nativa do MongoDB, sem novos índices.
-        // Documentos antigos mantêm seus IDs e são consultados antes da criação.
-        val hash = MessageDigest.getInstance("SHA-256")
-            .digest("kinesis:jornada:${jornada.usuarioId.toHexString()}".toByteArray(Charsets.UTF_8))
-        val id = hash.take(12).joinToString("") { "%02x".format(it.toInt() and 255) }
+        // Apenas jornadas ativas disputam a unicidade; as concluídas mantêm seus IDs.
+        // O índice é criado na primeira inserção, nunca durante leitura ou inicialização.
+        mongo.indexOps("jornadas").createIndex(
+            Index().on("usuarioId", Sort.Direction.ASC).unique()
+                .partial(PartialIndexFilter.of(Criteria.where("status").`is`("em_andamento")))
+                .named("jornada_ativa_por_usuario")
+        )
         return try {
-            mongo.insert(jornada.copy(id = id))
+            mongo.insert(jornada.copy(id = jornada.id ?: ObjectId().toHexString()))
             true
         } catch (erro: DuplicateKeyException) {
-            if (!mongo.exists(Query(Criteria.where("_id").`is`(chaveId(id))
-                    .and("usuarioId").`is`(jornada.usuarioId)), "jornadas")) throw erro
+            if (!mongo.exists(Query(Criteria.where("usuarioId").`is`(jornada.usuarioId)
+                    .and("status").`is`("em_andamento")), "jornadas")) throw erro
             false
         }
     }
-
     private fun chaveId(id: String): Any = if (ObjectId.isValid(id)) ObjectId(id) else id
 
     override fun atualizarComControle(

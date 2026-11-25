@@ -17,6 +17,9 @@ internal class JornadaMemoria : JornadaRepository by Mockito.mock(JornadaReposit
     val dados = ConcurrentHashMap<String, Jornada>()
     private val trava = Any()
 
+    override fun findByUsuarioId(usuarioId: ObjectId): List<Jornada> =
+        dados.values.filter { it.usuarioId == usuarioId }
+
     override fun findFirstByUsuarioIdOrderByDataInicioDescIdDesc(usuarioId: ObjectId): Jornada? =
         dados.values.filter { it.usuarioId == usuarioId }.maxWithOrNull(
             compareBy<Jornada> { it.dataInicio }.thenBy { it.id })
@@ -25,8 +28,8 @@ internal class JornadaMemoria : JornadaRepository by Mockito.mock(JornadaReposit
         dados[id]?.takeIf { it.usuarioId == usuarioId }
 
     override fun inserirSeAusente(jornada: Jornada): Boolean = synchronized(trava) {
-        if (dados.values.any { it.usuarioId == jornada.usuarioId }) false else {
-            val id = ObjectId().toHexString()
+        if (dados.values.any { it.usuarioId == jornada.usuarioId && it.status == "em_andamento" }) false else {
+            val id = jornada.id ?: ObjectId().toHexString()
             dados[id] = jornada.copy(id = id)
             true
         }

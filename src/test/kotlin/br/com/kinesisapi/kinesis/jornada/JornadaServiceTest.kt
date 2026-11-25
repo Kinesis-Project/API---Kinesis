@@ -12,58 +12,54 @@ import kotlin.test.*
 
 class JornadaServiceTest {
     @Test
-    fun catalogoContemExatamenteAsTresTrilhasAprovadas() {
+    fun catalogoContemQuatroEtapasTresTarefasESeteDiasNosTresTemas() {
         val f = JornadaFixture()
-        val ids = mapOf("alcool" to listOf("barreira_atrito", "simulador_social", "onda_fissura"),
-            "pornografia" to listOf("observar_rotina", "ajustar_ambiente", "planejar_pausa"),
-            "ambos" to listOf("mapear_contextos", "preparar_alternativas", "montar_plano"))
-        ids.forEach { (tema, etapas) ->
+        listOf("alcool", "pornografia", "ambos").forEach { tema ->
             val trilha = f.catalogo.obter(tema)
             assertEquals("trilha_transformacao", trilha.tipoJornada)
             assertEquals(1, trilha.versaoTrilha)
-            assertEquals(etapas, trilha.etapas.map { it.id })
-            assertEquals(150, trilha.etapas.sumOf { it.xpRecompensa })
+            assertEquals((1..4).map { "$tema-e${it.toString().padStart(2, '0')}" }, trilha.etapas.map { it.id })
+            assertEquals(listOf("Reconhecer", "Construir apoio", "Praticar alternativas", "Continuar"), trilha.etapas.map { it.nome })
+            assertEquals(200, trilha.etapas.sumOf { it.xpRecompensa })
             trilha.etapas.forEach { etapa ->
-                assertEquals(45, etapa.duracaoSegundos)
-                assertEquals(2, etapa.tarefas.size)
+                assertEquals(7 * 24 * 60 * 60, etapa.duracaoSegundos)
+                assertEquals((1..3).map { "${etapa.id}-t${it.toString().padStart(2, '0')}" }, etapa.tarefas.map { it.id })
                 assertTrue(etapa.tarefas.none { it.marcada })
             }
         }
-        assertEquals("Deixe uma garrafa de água ao alcance.",
-            f.catalogo.obter("alcool").etapas.first().tarefas.last().texto)
     }
 
     @Test
-    fun fluxoCompletoDasTresTrilhasRepeteUltimoPutEImpedeReinicio() {
+    fun fluxoCompletoMantemFaseQuatroPermiteNovaJornadaEPreservaHistorico() {
         listOf("alcool", "pornografia", "ambos").forEach { tema ->
             val f = JornadaFixture()
             var estado = f.service.iniciar("uid-a", IniciarJornadaDTO(tema))
+            val idAnterior = estado.id
             assertEquals(0, estado.progresso)
             assertEquals(0, estado.xp)
             assertEquals(1, estado.faseAtual)
-            val trilha = f.catalogo.obter(tema)
-            trilha.etapas.forEachIndexed { indice, etapa ->
+            f.catalogo.obter(tema).etapas.forEachIndexed { indice, etapa ->
                 estado = f.service.concluir("uid-a", estado.id, etapa.id,
-                    ConcluirEtapaDTO(listOf(etapa.tarefas.first().id)))
-                assertEquals(listOf(33, 67, 100)[indice], estado.progresso)
+                    ConcluirEtapaDTO(etapa.tarefas.map { it.id }))
+                assertEquals((indice + 1) * 25, estado.progresso)
                 assertEquals((indice + 1) * 50, estado.xp)
-                assertEquals(listOf(2, 3, null)[indice], estado.faseAtual)
+                assertEquals(minOf(indice + 2, 4), estado.faseAtual)
             }
             assertEquals("concluida", estado.status)
-            assertNull(estado.faseAtual)
-            val ultima = trilha.etapas.last()
-            assertEquals(estado, f.service.concluir("uid-a", estado.id, ultima.id,
-                ConcluirEtapaDTO(listOf(ultima.tarefas.last().id))))
+            assertEquals(4, estado.faseAtual)
+            assertEquals(estado, f.service.concluir("uid-a", estado.id, "$tema-e04", ConcluirEtapaDTO(emptyList())))
             assertEquals(estado, f.service.atual("uid-a"))
-            val detalhe = f.service.etapa("uid-a", estado.id, ultima.id)
-            assertEquals(listOf(true, false), detalhe.tarefas.map { it.marcada })
-            val erro = assertFailsWith<JornadaException> {
-                f.service.iniciar("uid-a", IniciarJornadaDTO(if (tema == "ambos") "alcool" else "ambos"))
-            }
-            assertEquals(409, erro.httpStatus)
-            assertEquals("REINICIO_INDISPONIVEL", erro.codigo)
-            assertEquals("Sua jornada já foi concluída. Você pode consultá-la em Minha jornada.", erro.message)
-            assertEquals(1, f.jornadas.dados.size)
+            val historico = f.jornadas.dados[idAnterior]
+            val nova = f.service.iniciar("uid-a", IniciarJornadaDTO(if (tema == "ambos") "alcool" else "ambos"))
+            assertNotEquals(idAnterior, nova.id)
+            assertEquals(0, nova.xp)
+            assertEquals(0, nova.progresso)
+            assertEquals(1, nova.faseAtual)
+            assertEquals("em_andamento", nova.status)
+            assertEquals(nova, f.service.atual("uid-a"))
+            assertEquals(historico, f.jornadas.dados[idAnterior])
+            assertTrue(f.service.etapa("uid-a", idAnterior, "$tema-e04").concluida)
+            assertEquals(2, f.jornadas.dados.size)
         }
     }
 
@@ -74,12 +70,13 @@ class JornadaServiceTest {
         listOf("alcool", "pornografia", "ambos").forEach { tema ->
             val erro = assertFailsWith<JornadaException> { f.service.iniciar("uid-a", IniciarJornadaDTO(tema)) }
             assertEquals("JORNADA_ATIVA_EXISTENTE", erro.codigo)
+            assertEquals(409, erro.httpStatus)
         }
         assertEquals(original, f.service.atual("uid-a"))
     }
 
     @Test
-    fun perfilEIdentidadeSaoVerificadosAntesDosDadosDaJornada() {
+    fun perfilEIdentidadeSaoVerificadosAntesDaJornada() {
         val f = JornadaFixture()
         assertEquals(401, assertFailsWith<JornadaException> { f.service.atual(null) }.httpStatus)
         val erro = assertFailsWith<JornadaException> {
@@ -87,16 +84,15 @@ class JornadaServiceTest {
         }
         assertEquals(404, erro.httpStatus)
         assertEquals("PERFIL_NAO_ENCONTRADO", erro.codigo)
-        assertEquals("Conclua seu cadastro para iniciar ou acessar sua jornada.", erro.message)
     }
 
     @Test
     fun outroUsuarioNaoConsultaNemModificaJornadaAlheia() {
         val f = JornadaFixture()
         val estado = f.service.iniciar("uid-a", IniciarJornadaDTO("alcool"))
-        val consulta = assertFailsWith<JornadaException> { f.service.etapa("uid-b", estado.id, "simulador_social") }
+        val consulta = assertFailsWith<JornadaException> { f.service.etapa("uid-b", estado.id, "alcool-e02") }
         val alteracao = assertFailsWith<JornadaException> {
-            f.service.concluir("uid-b", estado.id, "simulador_social", ConcluirEtapaDTO(listOf("escolher_bebida")))
+            f.service.concluir("uid-b", estado.id, "alcool-e02", ConcluirEtapaDTO(listOf("alcool-e02-t01")))
         }
         assertEquals(404, consulta.httpStatus)
         assertEquals("JORNADA_NAO_ENCONTRADA", alteracao.codigo)
@@ -105,21 +101,20 @@ class JornadaServiceTest {
     }
 
     @Test
-    fun inexistenteRetorna404EOrdemSoEVerificadaDepoisDaEtapaExistir() {
+    fun inexistenteRetorna404AntesDeVerificarOrdem() {
         val f = JornadaFixture()
         val estado = f.service.iniciar("uid-a", IniciarJornadaDTO("alcool"))
         assertEquals(404, assertFailsWith<JornadaException> {
-            f.service.etapa("uid-a", ObjectId().toHexString(), "barreira_atrito")
+            f.service.etapa("uid-a", ObjectId().toHexString(), "alcool-e01")
         }.httpStatus)
         assertEquals(404, assertFailsWith<JornadaException> {
             f.service.concluir("uid-a", estado.id, "nao-existe", ConcluirEtapaDTO(emptyList()))
         }.httpStatus)
         val erro = assertFailsWith<JornadaException> {
-            f.service.concluir("uid-a", estado.id, "simulador_social", ConcluirEtapaDTO(listOf("escolher_bebida")))
+            f.service.concluir("uid-a", estado.id, "alcool-e02", ConcluirEtapaDTO(listOf("alcool-e02-t01")))
         }
         assertEquals(409, erro.httpStatus)
         assertEquals("ETAPA_FORA_DE_ORDEM", erro.codigo)
-        assertEquals("Conclua a etapa atual antes de avançar.", erro.message)
     }
 
     @Test
@@ -129,24 +124,33 @@ class JornadaServiceTest {
             f.service.iniciar("uid-a", IniciarJornadaDTO("invalido"))
         }.httpStatus)
         val estado = f.service.iniciar("uid-a", IniciarJornadaDTO("alcool"))
-        listOf(emptyList(), listOf("tarefa-inexistente"), listOf("guardar_bebida", "escolher_bebida")).forEach { tarefas ->
+        listOf(listOf("tarefa-inexistente"), listOf("alcool-e01-t01", "alcool-e02-t01")).forEach { tarefas ->
             assertEquals(400, assertFailsWith<JornadaException> {
-                f.service.concluir("uid-a", estado.id, "barreira_atrito", ConcluirEtapaDTO(tarefas))
+                f.service.concluir("uid-a", estado.id, "alcool-e01", ConcluirEtapaDTO(tarefas))
             }.httpStatus)
             assertEquals(estado, f.service.atual("uid-a"))
         }
     }
 
     @Test
-    fun marcacaoDuplicadaEReplayNaoGeramXpNemAlteramSelecaoOriginal() {
+    fun marcacoesSaoCumulativasEPersistemNo409SemXpParcial() {
         val f = JornadaFixture()
         val estado = f.service.iniciar("uid-a", IniciarJornadaDTO("alcool"))
-        val concluida = f.service.concluir("uid-a", estado.id, "barreira_atrito",
-            ConcluirEtapaDTO(listOf("guardar_bebida", "guardar_bebida")))
+        fun parcial(vararg ids: String) = assertFailsWith<JornadaException> {
+            f.service.concluir("uid-a", estado.id, "alcool-e01", ConcluirEtapaDTO(ids.toList()))
+        }
+        assertEquals("TAREFAS_PENDENTES", parcial().codigo)
+        assertEquals(409, parcial("alcool-e01-t01", "alcool-e01-t01").httpStatus)
+        assertEquals(listOf(true, false, false), f.service.etapa("uid-a", estado.id, "alcool-e01").tarefas.map { it.marcada })
+        assertEquals(0, f.service.atual("uid-a").xp)
+        assertEquals(0, f.service.atual("uid-a").progresso)
+        assertEquals(409, parcial("alcool-e01-t02").httpStatus)
+        assertEquals(listOf(true, true, false), f.service.etapa("uid-a", estado.id, "alcool-e01").tarefas.map { it.marcada })
+        val concluida = f.service.concluir("uid-a", estado.id, "alcool-e01", ConcluirEtapaDTO(listOf("alcool-e01-t03")))
         assertEquals(50, concluida.xp)
-        assertEquals(concluida, f.service.concluir("uid-a", estado.id, "barreira_atrito",
-            ConcluirEtapaDTO(listOf("preparar_agua"))))
-        assertEquals(listOf(true, false), f.service.etapa("uid-a", estado.id, "barreira_atrito").tarefas.map { it.marcada })
+        assertEquals(25, concluida.progresso)
+        assertEquals(concluida, f.service.concluir("uid-a", estado.id, "alcool-e01", ConcluirEtapaDTO(emptyList())))
+        assertTrue(f.service.etapa("uid-a", estado.id, "alcool-e01").tarefas.all { it.marcada })
     }
 
     @Test
@@ -160,36 +164,87 @@ class JornadaServiceTest {
             assertEquals(1, criacoes.count { it.isSuccess })
             assertEquals(1, f.jornadas.dados.size)
             val estado = f.service.atual("uid-a")
+            val tarefas = f.catalogo.obter("ambos").etapas.first().tarefas.map { it.id }
             val respostas = executor.invokeAll((1..24).map { Callable {
-                f.service.concluir("uid-a", estado.id, "mapear_contextos", ConcluirEtapaDTO(listOf("situacao_alcool")))
+                f.service.concluir("uid-a", estado.id, "ambos-e01", ConcluirEtapaDTO(tarefas))
             } }).map { it.get() }
-            assertTrue(respostas.all { it.xp == 50 && it.progresso == 33 })
+            assertTrue(respostas.all { it.xp == 50 && it.progresso == 25 })
+        } finally { executor.shutdownNow() }
+    }
+
+    @Test
+    fun marcacoesConcorrentesDiferentesSaoAcumuladasSemPerda() {
+        val f = JornadaFixture()
+        val estado = f.service.iniciar("uid-a", IniciarJornadaDTO("ambos"))
+        val executor = Executors.newFixedThreadPool(3)
+        try {
+            executor.invokeAll((1..3).map { tarefa -> Callable {
+                runCatching { f.service.concluir("uid-a", estado.id, "ambos-e01",
+                    ConcluirEtapaDTO(listOf("ambos-e01-t0$tarefa"))) }
+            } }).forEach { resposta ->
+                resposta.get().exceptionOrNull()?.let { assertEquals("TAREFAS_PENDENTES", (it as JornadaException).codigo) }
+            }
+            assertTrue(f.service.etapa("uid-a", estado.id, "ambos-e01").tarefas.all { it.marcada })
             assertEquals(50, f.service.atual("uid-a").xp)
         } finally { executor.shutdownNow() }
     }
 
     @Test
-    fun normalizacaoPreservaCamposEtapasEIdDeDocumentoAntigo() {
+    fun legadoSemCorrespondenciaPreservaTextosEConclusoesEPreencheFasesFaltantes() {
         val f = JornadaFixture()
         val antiga = Jornada("id-antigo-nao-objectid", "tipo-antigo", "alcool", "Nome histórico",
             "Descrição histórica", 50, "em_andamento", Date(0), f.usuarioId,
-            listOf(Etapa("Barreira de Atrito", "Descrição preservada", true),
-                Etapa("Etapa histórica sem correspondência", "Não sobrescrever", false)))
+            listOf(Etapa("Etapa histórica A", "Descrição preservada", true),
+                Etapa("Etapa histórica B", "Não sobrescrever", false)))
         f.jornadas.dados[requireNotNull(antiga.id)] = antiga
         val dto = f.service.atual("uid-a")
-        assertEquals("id-antigo-nao-objectid", dto.id)
+        assertEquals(antiga.id, dto.id)
         assertEquals("tipo-antigo", dto.tipoJornada)
         assertEquals("Nome histórico", dto.nome)
         assertEquals("Descrição histórica", dto.descricao)
-        assertEquals(2, dto.etapas.size)
+        assertEquals(4, dto.etapas.size)
         assertEquals("Descrição preservada", dto.etapas[0].descricao)
-        assertEquals("Etapa histórica sem correspondência", dto.etapas[1].nome)
+        assertTrue(dto.etapas[0].concluida)
+        assertEquals("Etapa histórica B", dto.etapas[1].nome)
+        assertEquals(25, dto.progresso)
         assertEquals(0, dto.xp)
         assertEquals(antiga, f.jornadas.dados[antiga.id])
-        assertEquals("Não sobrescrever", f.service.etapa("uid-a", dto.id, "legado-e2").descricao)
-        assertEquals("REINICIO_INDISPONIVEL", assertFailsWith<JornadaException> {
-            f.jornadas.dados[dto.id] = antiga.copy(status = "concluida")
-            f.service.iniciar("uid-a", IniciarJornadaDTO("ambos"))
-        }.codigo)
+        val detalhe = f.service.etapa("uid-a", dto.id, "legado-e2")
+        assertEquals("Não sobrescrever", detalhe.descricao)
+        assertEquals(3, detalhe.tarefas.size)
+        assertEquals(604800, detalhe.duracaoSegundos)
+        val avancada = f.service.concluir("uid-a", dto.id, detalhe.id,
+            ConcluirEtapaDTO(detalhe.tarefas.map { it.id }))
+        assertEquals(50, avancada.progresso)
+        assertEquals("Descrição preservada", avancada.etapas[0].descricao)
+    }
+
+    @Test
+    fun criarOutraJornadaNaoReescreveStatusNemConteudoDeHistoricoJaConcluido() {
+        val f = JornadaFixture()
+        val antiga = Jornada("historico-legado", "tipo-historico", "alcool", "Nome histórico",
+            "Descrição histórica", 100, "CONCLUIDA", Date(0), f.usuarioId,
+            listOf(Etapa("Missão histórica", "Descrição preservada", true)), xp = 50)
+        f.jornadas.dados[requireNotNull(antiga.id)] = antiga
+        val nova = f.service.iniciar("uid-a", IniciarJornadaDTO("alcool"))
+        assertEquals("em_andamento", nova.status)
+        assertEquals(antiga, f.jornadas.dados[antiga.id])
+    }
+    @Test
+    fun snapshotAnteriorEHistoricoConcluidoNaoSaoSubstituidosPeloCatalogoAtual() {
+        val f = JornadaFixture()
+        val antiga = Jornada("snapshot-antigo", "tipo-antigo", "alcool", "Nome histórico",
+            "Descrição histórica", 100, "concluida", Date(0), f.usuarioId,
+            listOf(Etapa("Missão histórica", "Conteúdo histórico", true, "missao-antiga", 1, 45, 50,
+                listOf(Tarefa("tarefa-antiga", "Texto histórico", true)))), xp = 50)
+        f.jornadas.dados[requireNotNull(antiga.id)] = antiga
+        val dto = f.service.atual("uid-a")
+        assertEquals(1, dto.etapas.size)
+        assertEquals(4, dto.faseAtual)
+        assertEquals(50, dto.xp)
+        assertEquals("Texto histórico", f.service.etapa("uid-a", dto.id, "missao-antiga").tarefas.single().texto)
+        val nova = f.service.iniciar("uid-a", IniciarJornadaDTO("ambos"))
+        assertNotEquals(antiga.id, nova.id)
+        assertEquals(antiga, f.jornadas.dados[antiga.id])
     }
 }

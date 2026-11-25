@@ -5,64 +5,104 @@
     "descricao":  "Observe seus hábitos digitais e escolha ajustes que façam sentido para sua rotina e seu bem-estar.",
     "etapas":  [
                    {
-                       "descricao":  "Perceba em que momentos seu uso de tela difere do que você gostaria.",
-                       "id":  "observar_rotina",
+                       "id":  "pornografia-e01",
+                       "descricao":  "Observar hábitos; identificar impactos na rotina; definir um objetivo pessoal",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Reconhecer",
                        "ordem":  1,
                        "tarefas":  [
                                        {
-                                           "texto":  "Lembre de um horário em que você quis usar a tela de outro jeito.",
-                                           "marcada":  false,
-                                           "id":  "identificar_momento"
+                                           "id":  "pornografia-e01-t01",
+                                           "texto":  "Observar hábitos",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Identifique algo da sua rotina que gostaria de preservar, como o sono ou o tempo livre.",
-                                           "marcada":  false,
-                                           "id":  "nomear_impacto"
+                                           "id":  "pornografia-e01-t02",
+                                           "texto":  "identificar impactos na rotina",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e01-t03",
+                                           "texto":  "definir um objetivo pessoal",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Meu Uso de Tela"
+                                   ]
                    },
                    {
-                       "descricao":  "Escolha um pequeno ajuste no celular para apoiar sua intenção.",
-                       "id":  "ajustar_ambiente",
+                       "id":  "pornografia-e02",
+                       "descricao":  "Escolher pessoa de confiança; identificar situações digitais difíceis; preparar plano pessoal",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Construir apoio",
                        "ordem":  2,
                        "tarefas":  [
                                        {
-                                           "texto":  "Silencie uma notificação que costuma interromper você.",
-                                           "marcada":  false,
-                                           "id":  "silenciar_alerta"
+                                           "id":  "pornografia-e02-t01",
+                                           "texto":  "Escolher pessoa de confiança",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Escolha onde deixar o celular durante uma atividade que pede sua atenção.",
-                                           "marcada":  false,
-                                           "id":  "escolher_local"
+                                           "id":  "pornografia-e02-t02",
+                                           "texto":  "identificar situações digitais difíceis",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e02-t03",
+                                           "texto":  "preparar plano pessoal",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Uma Escolha Digital"
+                                   ]
                    },
                    {
-                       "descricao":  "Prepare uma alternativa para quando quiser mudar o que está fazendo.",
-                       "id":  "planejar_pausa",
+                       "id":  "pornografia-e03",
+                       "descricao":  "Identificar atividade alternativa; organizar limites digitais; pedir apoio quando necessário",
                        "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Praticar alternativas",
                        "ordem":  3,
                        "tarefas":  [
                                        {
-                                           "texto":  "Escolha uma atividade curta que você gostaria de fazer nesse momento.",
-                                           "marcada":  false,
-                                           "id":  "escolher_atividade"
+                                           "id":  "pornografia-e03-t01",
+                                           "texto":  "Identificar atividade alternativa",
+                                           "marcada":  false
                                        },
                                        {
-                                           "texto":  "Complete para si a frase “Quando eu quiser uma pausa, meu primeiro passo será…”.",
-                                           "marcada":  false,
-                                           "id":  "definir_primeiro_passo"
+                                           "id":  "pornografia-e03-t02",
+                                           "texto":  "organizar limites digitais",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e03-t03",
+                                           "texto":  "pedir apoio quando necessário",
+                                           "marcada":  false
                                        }
-                                   ],
-                       "duracaoSegundos":  45,
-                       "nome":  "Meu Plano de Pausa"
+                                   ]
+                   },
+                   {
+                       "id":  "pornografia-e04",
+                       "descricao":  "Reconhecer avanços; planejar próxima semana; preparar estratégias para dificuldades",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Continuar",
+                       "ordem":  4,
+                       "tarefas":  [
+                                       {
+                                           "id":  "pornografia-e04-t01",
+                                           "texto":  "Reconhecer avanços",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e04-t02",
+                                           "texto":  "planejar próxima semana",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e04-t03",
+                                           "texto":  "preparar estratégias para dificuldades",
+                                           "marcada":  false
+                                       }
+                                   ]
                    }
                ],
     "tipoJornada":  "trilha_transformacao"
