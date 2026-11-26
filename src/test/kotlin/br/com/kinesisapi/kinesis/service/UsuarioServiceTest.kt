@@ -224,4 +224,47 @@ class UsuarioServiceTest {
         Mockito.verifyNoInteractions(repository)
     }
 
+    @Test
+    fun cadastrarUsuarioComTemaAmbosPreservaUidETemaNoMongo() {
+        val dados = UsuarioCadastroDTO(
+            nome = "Pessoa fictícia",
+            apelido = "Teste",
+            email = "ambos@example.com",
+            nascimento = "2000-05-15",
+            temaJornada = "ambos",
+            tipoPerfil = "jornada_pessoal"
+        )
+        lateinit var enviadoAoMongo: Usuario
+        Mockito.`when`(repository.save(Mockito.any(Usuario::class.java))).thenAnswer { chamada ->
+            enviadoAoMongo = chamada.getArgument<Usuario>(0)
+            enviadoAoMongo.copy(id = "perfil-ficticio")
+        }
+
+        val resultado = service.cadastrarUsuario(dados, "firebase-uid-ficticio")
+
+        assertEquals("perfil-ficticio", resultado.id)
+        assertEquals("Teste", resultado.apelido)
+        assertEquals("ambos", enviadoAoMongo.temaJornada)
+        assertEquals("firebase-uid-ficticio", enviadoAoMongo.firebaseUid)
+        Mockito.verify(repository).save(enviadoAoMongo)
+    }
+
+    @Test
+    fun cadastroContinuaRejeitandoTemaForaDoContratoSemSalvar() {
+        val dados = UsuarioCadastroDTO(
+            nome = "Pessoa fictícia",
+            apelido = "Teste",
+            email = "invalido@example.com",
+            nascimento = "2000-05-15",
+            temaJornada = "tema-inexistente",
+            tipoPerfil = "jornada_pessoal"
+        )
+
+        val erro = assertFailsWith<IllegalArgumentException> {
+            service.cadastrarUsuario(dados, "firebase-uid-ficticio")
+        }
+
+        assertEquals("Tema da jornada inválido.", erro.message)
+        Mockito.verify(repository, Mockito.never()).save(Mockito.any(Usuario::class.java))
+    }
 }

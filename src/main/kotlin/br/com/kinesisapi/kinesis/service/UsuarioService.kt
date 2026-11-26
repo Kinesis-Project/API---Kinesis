@@ -96,7 +96,7 @@ class UsuarioService(
         }
 
         require(
-            temaJornada in setOf("alcool", "pornografia")
+            temaJornada in setOf("alcool", "pornografia", "ambos")
         ) {
             "Tema da jornada inválido."
         }
