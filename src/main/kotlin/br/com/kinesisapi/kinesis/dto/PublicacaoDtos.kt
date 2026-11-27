@@ -7,8 +7,8 @@ import java.time.Instant
 const val TEXTO_MAX_CARACTERES = 1000
 
 /**
- * Entrada para criar uma publicação. Aceita só o texto: autor, data, status e
- * apoios são definidos pelo servidor. Qualquer outro campo enviado é ignorado.
+ * Entrada para criar ou editar uma publicação. Aceita só o texto: autor, datas, status e
+ * apoios são definidos pelo servidor. Qualquer outro campo enviado (inclusive "status") é ignorado.
  */
 data class CriarPublicacaoRequest(
     @field:NotBlank(message = "O texto da publicação é obrigatório.")
@@ -26,6 +26,7 @@ data class PublicacaoResponse(
     val autor: String,
     val apoios: Int,
     val dataCriacao: Instant,
+    val editado: Boolean,
     val minha: Boolean,
     val apoiadaPorMim: Boolean,
 )

@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import tools.jackson.databind.json.JsonMapper
 import java.util.Date
 import kotlin.test.assertEquals
@@ -167,6 +168,55 @@ class PublicacaoIntegracaoTest {
         assertEquals(204, mvc.perform(delete("/api/publicacoes/$id").token("token-a")).andReturn().response.status)
         assertEquals("removida", publicacaoNoBanco(id).getString("status"))
         assertEquals(404, mvc.perform(get("/api/publicacoes/$id").token("token-a")).andReturn().response.status)
+    }
+
+    @Test
+    fun `autor edita a propria publicacao e outro usuario nao`() {
+        val id = json.readTree(criar("token-a", "Texto original").contentAsString)["id"].asString()
+
+        // B tenta editar (inclusive forjando X-Usuario-Id) -> 403, nada muda
+        assertEquals(403, mvc.perform(put("/api/publicacoes/$id").token("token-b").header("X-Usuario-Id", idA.toHexString())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"texto\":\"hack\"}")).andReturn().response.status)
+        assertEquals("Texto original", publicacaoNoBanco(id).getString("texto"))
+
+        // A edita, tentando também mudar o status para "oculta" -> 200; status não muda
+        val editada = mvc.perform(put("/api/publicacoes/$id").token("token-a").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"texto\":\"  Texto revisado  \",\"status\":\"oculta\"}")).andReturn().response
+        assertEquals(200, editada.status)
+        assertTrue(json.readTree(editada.contentAsString)["editado"].asBoolean())
+        val doc = publicacaoNoBanco(id)
+        assertEquals("Texto revisado", doc.getString("texto"))
+        assertEquals("ativa", doc.getString("status"))
+        assertTrue(doc["dataEdicao"] is Date)
+
+        // Texto inválido na edição -> 400
+        assertEquals(400, mvc.perform(put("/api/publicacoes/$id").token("token-a").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"texto\":\"   \"}")).andReturn().response.status)
+    }
+
+    @Test
+    fun `retirar apoio e idempotente e o contador nunca fica negativo`() {
+        val id = json.readTree(criar("token-a", "Preciso de forças").contentAsString)["id"].asString()
+
+        // Retirar sem ter apoiado: nada muda
+        assertEquals(200, mvc.perform(delete("/api/publicacoes/$id/apoios").token("token-b")).andReturn().response.status)
+        assertEquals(0, publicacaoNoBanco(id).getInteger("apoios"))
+
+        mvc.perform(post("/api/publicacoes/$id/apoios").token("token-a"))
+        mvc.perform(post("/api/publicacoes/$id/apoios").token("token-b"))
+        assertEquals(2, publicacaoNoBanco(id).getInteger("apoios"))
+
+        // B retira duas vezes: conta só uma; o apoio de A continua
+        repeat(2) {
+            assertEquals(200, mvc.perform(delete("/api/publicacoes/$id/apoios").token("token-b")).andReturn().response.status)
+        }
+        val doc = publicacaoNoBanco(id)
+        assertEquals(1, doc.getInteger("apoios"))
+        assertEquals(listOf(idA), doc.getList("apoiadores", ObjectId::class.java))
+
+        // B pode apoiar de novo depois de retirar
+        mvc.perform(post("/api/publicacoes/$id/apoios").token("token-b"))
+        assertEquals(2, publicacaoNoBanco(id).getInteger("apoios"))
     }
 
     @Test
