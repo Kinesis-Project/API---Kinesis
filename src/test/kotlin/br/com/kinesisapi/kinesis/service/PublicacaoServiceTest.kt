@@ -4,10 +4,14 @@ import br.com.kinesisapi.kinesis.dto.TEXTO_MAX_CARACTERES
 import br.com.kinesisapi.kinesis.exception.AcessoNegadoException
 import br.com.kinesisapi.kinesis.exception.ConteudoInvalidoException
 import br.com.kinesisapi.kinesis.exception.NaoAutenticadoException
+import br.com.kinesisapi.kinesis.exception.PerfilNaoEncontradoException
 import br.com.kinesisapi.kinesis.exception.PublicacaoNaoEncontradaException
 import br.com.kinesisapi.kinesis.model.Publicacoes
 import br.com.kinesisapi.kinesis.model.StatusPublicacao
+import br.com.kinesisapi.kinesis.model.Preferencias
+import br.com.kinesisapi.kinesis.model.Usuario
 import br.com.kinesisapi.kinesis.repository.Publicacoes_repository
+import br.com.kinesisapi.kinesis.repository.UsuarioRepository
 import org.bson.Document
 import org.bson.types.ObjectId
 import org.junit.jupiter.api.BeforeEach
@@ -27,11 +31,17 @@ import org.springframework.data.mongodb.core.query.Update
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Date
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PublicacaoServiceTest {
+
+    private companion object {
+        const val UID_AUTOR = "firebase-uid-autor"
+        const val UID_OUTRO = "firebase-uid-outro"
+    }
 
     private val agora = Instant.parse("2026-11-24T12:00:00Z")
     private val autorId = ObjectId("6aec7b8f6fc8ea786e7c1b97")
@@ -40,16 +50,21 @@ class PublicacaoServiceTest {
 
     private lateinit var repository: Publicacoes_repository
     private lateinit var mongoTemplate: MongoTemplate
+    private lateinit var usuarioRepository: UsuarioRepository
     private lateinit var service: PublicacaoService
 
     @BeforeEach
     fun setUp() {
         repository = mock(Publicacoes_repository::class.java)
         mongoTemplate = mock(MongoTemplate::class.java)
-        service = PublicacaoService(repository, mongoTemplate, Clock.fixed(agora, ZoneOffset.UTC))
+        usuarioRepository = mock(UsuarioRepository::class.java)
+        // UsuarioLeitura real: o teste cobre também a resolução Firebase UID -> ID MongoDB.
+        val usuarioLeitura = UsuarioLeitura(usuarioRepository, mongoTemplate)
+        service = PublicacaoService(repository, mongoTemplate, usuarioLeitura, Clock.fixed(agora, ZoneOffset.UTC))
 
-        // Os dois usuários existem e têm apelido.
-        `when`(mongoTemplate.exists(qualquer(Query::class.java), igual("usuarios"))).thenReturn(true)
+        // Dois usuários autenticados pelo Firebase, ambos com perfil MongoDB.
+        `when`(usuarioRepository.findByFirebaseUid(UID_AUTOR)).thenReturn(usuario(autorId, UID_AUTOR))
+        `when`(usuarioRepository.findByFirebaseUid(UID_OUTRO)).thenReturn(usuario(outroUsuarioId, UID_OUTRO))
         `when`(mongoTemplate.find(qualquer(Query::class.java), igual(Document::class.java), igual("usuarios")))
             .thenReturn(listOf(Document("_id", autorId).append("apelido", "Esperanca27")))
         `when`(repository.save(qualquer(Publicacoes::class.java))).thenAnswer { invocacao ->
@@ -62,7 +77,7 @@ class PublicacaoServiceTest {
 
     @Test
     fun `criar salva publicacao ativa com autor do header, texto sem espacos e data do servidor`() {
-        val resposta = service.criar(autorId.toHexString(), "   Hoje foi um bom dia.  ")
+        val resposta = service.criar(UID_AUTOR, "   Hoje foi um bom dia.  ")
 
         val captor = ArgumentCaptor.forClass(Publicacoes::class.java)
         verify(repository).save(captor.capture())
@@ -80,33 +95,46 @@ class PublicacaoServiceTest {
 
     @Test
     fun `criar rejeita texto vazio ou so com espacos`() {
-        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), "    ") }
-        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), null) }
+        assertThrows<ConteudoInvalidoException> { service.criar(UID_AUTOR, "    ") }
+        assertThrows<ConteudoInvalidoException> { service.criar(UID_AUTOR, null) }
         verify(repository, never()).save(qualquer(Publicacoes::class.java))
     }
 
     @Test
     fun `criar rejeita texto acima do limite`() {
         val longo = "a".repeat(TEXTO_MAX_CARACTERES + 1)
-        assertThrows<ConteudoInvalidoException> { service.criar(autorId.toHexString(), longo) }
+        assertThrows<ConteudoInvalidoException> { service.criar(UID_AUTOR, longo) }
         verify(repository, never()).save(qualquer(Publicacoes::class.java))
     }
 
     @Test
     fun `criar aceita texto exatamente no limite`() {
-        service.criar(autorId.toHexString(), "a".repeat(TEXTO_MAX_CARACTERES))
+        service.criar(UID_AUTOR, "a".repeat(TEXTO_MAX_CARACTERES))
         verify(repository).save(qualquer(Publicacoes::class.java))
     }
 
     @Test
-    fun `sem header, header invalido ou usuario inexistente retorna nao autenticado`() {
+    fun `sem identidade autenticada retorna nao autenticado`() {
         assertThrows<NaoAutenticadoException> { service.criar(null, "texto") }
-        assertThrows<NaoAutenticadoException> { service.criar("abc", "texto") }
-
-        `when`(mongoTemplate.exists(qualquer(Query::class.java), igual("usuarios"))).thenReturn(false)
-        assertThrows<NaoAutenticadoException> { service.criar(autorId.toHexString(), "texto") }
-
+        assertThrows<NaoAutenticadoException> { service.criar("   ", "texto") }
         verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `conta Firebase sem perfil MongoDB nao pode publicar`() {
+        `when`(usuarioRepository.findByFirebaseUid("uid-sem-perfil")).thenReturn(null)
+
+        assertThrows<PerfilNaoEncontradoException> { service.criar("uid-sem-perfil", "texto") }
+        assertThrows<PerfilNaoEncontradoException> { service.listarFeed("uid-sem-perfil", 0, 20) }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `ID MongoDB passado como se fosse UID nao e aceito como identidade`() {
+        // O service só aceita o Firebase UID verificado; um ID MongoDB de outra pessoa não resolve perfil.
+        `when`(usuarioRepository.findByFirebaseUid(autorId.toHexString())).thenReturn(null)
+
+        assertThrows<PerfilNaoEncontradoException> { service.criar(autorId.toHexString(), "texto") }
     }
 
     // ---------------------------------------------------------------- remover
@@ -115,7 +143,7 @@ class PublicacaoServiceTest {
     fun `autor consegue remover - exclusao logica`() {
         `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
 
-        service.remover(autorId.toHexString(), publicacaoId)
+        service.remover(UID_AUTOR, publicacaoId)
 
         val captor = ArgumentCaptor.forClass(Publicacoes::class.java)
         verify(repository).save(captor.capture())
@@ -127,14 +155,14 @@ class PublicacaoServiceTest {
     fun `outro usuario nao pode remover publicacao alheia`() {
         `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
 
-        assertThrows<AcessoNegadoException> { service.remover(outroUsuarioId.toHexString(), publicacaoId) }
+        assertThrows<AcessoNegadoException> { service.remover(UID_OUTRO, publicacaoId) }
         verify(repository, never()).save(qualquer(Publicacoes::class.java))
     }
 
     @Test
     fun `remover publicacao inexistente ou ja removida retorna nao encontrada`() {
         `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(null)
-        assertThrows<PublicacaoNaoEncontradaException> { service.remover(autorId.toHexString(), publicacaoId) }
+        assertThrows<PublicacaoNaoEncontradaException> { service.remover(UID_AUTOR, publicacaoId) }
     }
 
     // ----------------------------------------------------------------- apoiar
@@ -145,7 +173,7 @@ class PublicacaoServiceTest {
             .thenReturn(publicacaoDoAutor())
             .thenReturn(publicacaoDoAutor().copy(apoios = 1, apoiadores = setOf(outroUsuarioId)))
 
-        val resposta = service.apoiar(outroUsuarioId.toHexString(), publicacaoId)
+        val resposta = service.apoiar(UID_OUTRO, publicacaoId)
 
         val queryCaptor = ArgumentCaptor.forClass(Query::class.java)
         val updateCaptor = ArgumentCaptor.forClass(Update::class.java)
@@ -165,7 +193,7 @@ class PublicacaoServiceTest {
         `when`(repository.findByStatus(igual(StatusPublicacao.ATIVA), qualquer(Pageable::class.java)))
             .thenReturn(PageImpl(listOf(publicacaoDoAutor())))
 
-        val pagina = service.listarFeed(outroUsuarioId.toHexString(), 0, 20)
+        val pagina = service.listarFeed(UID_OUTRO, 0, 20)
 
         val consultaCaptor = ArgumentCaptor.forClass(Query::class.java)
         verify(mongoTemplate).find(consultaCaptor.capture(), igual(Document::class.java), igual("usuarios"))
@@ -186,7 +214,7 @@ class PublicacaoServiceTest {
                 PageImpl(emptyList<Publicacoes>())
             }
 
-        service.listarFeed(autorId.toHexString(), -5, 10_000)
+        service.listarFeed(UID_AUTOR, -5, 10_000)
 
         assertEquals(0, paginacaoUsada?.pageNumber)
         assertEquals(PublicacaoService.TAMANHO_PAGINA_MAXIMO, paginacaoUsada?.pageSize)
@@ -200,6 +228,12 @@ class PublicacaoServiceTest {
         dataCriacao = Instant.parse("2026-11-05T00:00:00Z"),
         status = StatusPublicacao.ATIVA,
         usuarioId = autorId,
+    )
+
+    private fun usuario(id: ObjectId, uid: String) = Usuario(
+        id = id.toHexString(), nome = "Pessoa fictícia", nascimento = Date(0), temaJornada = "alcool",
+        tipoPerfil = "jornada_pessoal", apelido = "Apelido", email = "ficticio@example.com",
+        dataCadastro = "2026-11-25", preferencias = Preferencias(false, "claro"), firebaseUid = uid,
     )
 
     /** `ArgumentMatchers.eq` retorna null, o que quebra parâmetros não-nulos em Kotlin. */

@@ -1,0 +1,109 @@
+{
+    "tema":  "pornografia",
+    "nome":  "Trilha Pornografia",
+    "versaoTrilha":  1,
+    "descricao":  "Observe seus hábitos digitais e escolha ajustes que façam sentido para sua rotina e seu bem-estar.",
+    "etapas":  [
+                   {
+                       "id":  "pornografia-e01",
+                       "descricao":  "Observar hábitos; identificar impactos na rotina; definir um objetivo pessoal",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Reconhecer",
+                       "ordem":  1,
+                       "tarefas":  [
+                                       {
+                                           "id":  "pornografia-e01-t01",
+                                           "texto":  "Observar hábitos",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e01-t02",
+                                           "texto":  "identificar impactos na rotina",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e01-t03",
+                                           "texto":  "definir um objetivo pessoal",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "pornografia-e02",
+                       "descricao":  "Escolher pessoa de confiança; identificar situações digitais difíceis; preparar plano pessoal",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Construir apoio",
+                       "ordem":  2,
+                       "tarefas":  [
+                                       {
+                                           "id":  "pornografia-e02-t01",
+                                           "texto":  "Escolher pessoa de confiança",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e02-t02",
+                                           "texto":  "identificar situações digitais difíceis",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e02-t03",
+                                           "texto":  "preparar plano pessoal",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "pornografia-e03",
+                       "descricao":  "Identificar atividade alternativa; organizar limites digitais; pedir apoio quando necessário",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Praticar alternativas",
+                       "ordem":  3,
+                       "tarefas":  [
+                                       {
+                                           "id":  "pornografia-e03-t01",
+                                           "texto":  "Identificar atividade alternativa",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e03-t02",
+                                           "texto":  "organizar limites digitais",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e03-t03",
+                                           "texto":  "pedir apoio quando necessário",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "pornografia-e04",
+                       "descricao":  "Reconhecer avanços; planejar próxima semana; preparar estratégias para dificuldades",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Continuar",
+                       "ordem":  4,
+                       "tarefas":  [
+                                       {
+                                           "id":  "pornografia-e04-t01",
+                                           "texto":  "Reconhecer avanços",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e04-t02",
+                                           "texto":  "planejar próxima semana",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "pornografia-e04-t03",
+                                           "texto":  "preparar estratégias para dificuldades",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   }
+               ],
+    "tipoJornada":  "trilha_transformacao"
+}

@@ -14,8 +14,9 @@ data class Usuario(
     val tipoPerfil: String,
     val apelido: String,
     val email: String,
-    val dataCadastro: Date,
-    val preferencias: Preferencias
+    val dataCadastro: String,
+    val preferencias: Preferencias,
+    val firebaseUid: String? = null
 )
 
 data class Preferencias(
