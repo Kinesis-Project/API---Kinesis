@@ -5,6 +5,7 @@ import br.com.kinesisapi.kinesis.exception.AcessoNegadoException
 import br.com.kinesisapi.kinesis.exception.ComentarioNaoEncontradoException
 import br.com.kinesisapi.kinesis.exception.ConteudoInvalidoException
 import br.com.kinesisapi.kinesis.exception.NaoAutenticadoException
+import br.com.kinesisapi.kinesis.exception.PerfilNaoEncontradoException
 import br.com.kinesisapi.kinesis.exception.PublicacaoNaoEncontradaException
 import br.com.kinesisapi.kinesis.model.Comentarios
 import br.com.kinesisapi.kinesis.model.Publicacoes
@@ -34,6 +35,13 @@ import kotlin.test.assertTrue
 
 class ComentarioServiceTest {
 
+    private companion object {
+        const val UID_AUTORA = "firebase-uid-autora"
+        const val UID_ANA = "firebase-uid-ana"
+        const val UID_BRUNO = "firebase-uid-bruno"
+        const val UID_SEM_PERFIL = "firebase-uid-sem-perfil"
+    }
+
     private val agora = Instant.parse("2026-11-25T12:00:00Z")
 
     // Esperanca27 é autora da publicação; Ana comenta; Bruno é um terceiro.
@@ -58,10 +66,12 @@ class ComentarioServiceTest {
             comentariosRepository, publicacoesRepository, usuarioLeitura, Clock.fixed(agora, ZoneOffset.UTC)
         )
 
-        listOf(autoraPublicacao, ana, bruno).forEach {
-            `when`(usuarioLeitura.identificar(it.toHexString())).thenReturn(it)
-        }
+        // Identidade: Firebase UID (vindo do token) -> ID MongoDB do perfil.
+        `when`(usuarioLeitura.identificar(UID_AUTORA)).thenReturn(autoraPublicacao)
+        `when`(usuarioLeitura.identificar(UID_ANA)).thenReturn(ana)
+        `when`(usuarioLeitura.identificar(UID_BRUNO)).thenReturn(bruno)
         `when`(usuarioLeitura.identificar(null)).thenThrow(NaoAutenticadoException())
+        `when`(usuarioLeitura.identificar(UID_SEM_PERFIL)).thenThrow(PerfilNaoEncontradoException())
         `when`(usuarioLeitura.apelidos(qualquerValor()))
             .thenReturn(mapOf(ana to "Ana", autoraPublicacao to "Esperanca27"))
 
@@ -77,7 +87,7 @@ class ComentarioServiceTest {
 
     @Test
     fun `criar comentario em publicacao ativa`() {
-        val resposta = service.criar(ana.toHexString(), publicacaoId, "  Força! Você consegue.  ")
+        val resposta = service.criar(UID_ANA, publicacaoId, "  Força! Você consegue.  ")
 
         val captor = ArgumentCaptor.forClass(Comentarios::class.java)
         verify(comentariosRepository).save(captor.capture())
@@ -99,16 +109,16 @@ class ComentarioServiceTest {
         `when`(publicacoesRepository.findByIdAndStatus("6aec7fdb6fc8ea786e7c1000", StatusPublicacao.ATIVA)).thenReturn(null)
 
         assertThrows<PublicacaoNaoEncontradaException> {
-            service.criar(ana.toHexString(), "6aec7fdb6fc8ea786e7c1000", "Oi")
+            service.criar(UID_ANA, "6aec7fdb6fc8ea786e7c1000", "Oi")
         }
         verify(comentariosRepository, never()).save(qualquer(Comentarios::class.java))
     }
 
     @Test
     fun `criar rejeita texto vazio e acima de 500 caracteres`() {
-        assertThrows<ConteudoInvalidoException> { service.criar(ana.toHexString(), publicacaoId, "   ") }
+        assertThrows<ConteudoInvalidoException> { service.criar(UID_ANA, publicacaoId, "   ") }
         assertThrows<ConteudoInvalidoException> {
-            service.criar(ana.toHexString(), publicacaoId, "a".repeat(COMENTARIO_MAX_CARACTERES + 1))
+            service.criar(UID_ANA, publicacaoId, "a".repeat(COMENTARIO_MAX_CARACTERES + 1))
         }
         verify(comentariosRepository, never()).save(qualquer(Comentarios::class.java))
     }
@@ -116,6 +126,12 @@ class ComentarioServiceTest {
     @Test
     fun `criar sem usuario identificado retorna nao autenticado`() {
         assertThrows<NaoAutenticadoException> { service.criar(null, publicacaoId, "Oi") }
+    }
+
+    @Test
+    fun `conta Firebase sem perfil MongoDB nao pode comentar`() {
+        assertThrows<PerfilNaoEncontradoException> { service.criar(UID_SEM_PERFIL, publicacaoId, "Oi") }
+        verify(comentariosRepository, never()).save(qualquer(Comentarios::class.java))
     }
 
     // ----------------------------------------------------------------- listar
@@ -130,7 +146,7 @@ class ComentarioServiceTest {
             PageImpl(listOf(comentarioDaAna()))
         }
 
-        val pagina = service.listar(autoraPublicacao.toHexString(), publicacaoId, 0, 999)
+        val pagina = service.listar(UID_AUTORA, publicacaoId, 0, 999)
 
         assertEquals(ComentarioService.TAMANHO_PAGINA_MAXIMO, paginacao?.pageSize)
         assertNotNull(paginacao?.sort?.getOrderFor("dataCriacao")?.isAscending)
@@ -143,14 +159,14 @@ class ComentarioServiceTest {
     @Test
     fun `listar comentarios de publicacao removida retorna 404`() {
         `when`(publicacoesRepository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(null)
-        assertThrows<PublicacaoNaoEncontradaException> { service.listar(ana.toHexString(), publicacaoId, 0, 20) }
+        assertThrows<PublicacaoNaoEncontradaException> { service.listar(UID_ANA, publicacaoId, 0, 20) }
     }
 
     // ----------------------------------------------------------------- editar
 
     @Test
     fun `autor edita o proprio comentario`() {
-        val resposta = service.editar(ana.toHexString(), comentarioId, "Texto corrigido")
+        val resposta = service.editar(UID_ANA, comentarioId, "Texto corrigido")
 
         val captor = ArgumentCaptor.forClass(Comentarios::class.java)
         verify(comentariosRepository).save(captor.capture())
@@ -161,33 +177,33 @@ class ComentarioServiceTest {
 
     @Test
     fun `nem a autora da publicacao nem terceiros podem editar comentario alheio`() {
-        assertThrows<AcessoNegadoException> { service.editar(autoraPublicacao.toHexString(), comentarioId, "x") }
-        assertThrows<AcessoNegadoException> { service.editar(bruno.toHexString(), comentarioId, "x") }
+        assertThrows<AcessoNegadoException> { service.editar(UID_AUTORA, comentarioId, "x") }
+        assertThrows<AcessoNegadoException> { service.editar(UID_BRUNO, comentarioId, "x") }
         verify(comentariosRepository, never()).save(qualquer(Comentarios::class.java))
     }
 
     @Test
     fun `editar com texto invalido retorna erro de conteudo`() {
-        assertThrows<ConteudoInvalidoException> { service.editar(ana.toHexString(), comentarioId, "  ") }
+        assertThrows<ConteudoInvalidoException> { service.editar(UID_ANA, comentarioId, "  ") }
     }
 
     @Test
     fun `editar comentario inexistente retorna 404`() {
         `when`(comentariosRepository.findByIdAndStatus("naoexiste", StatusComentario.ATIVO)).thenReturn(null)
-        assertThrows<ComentarioNaoEncontradoException> { service.editar(ana.toHexString(), "naoexiste", "x") }
+        assertThrows<ComentarioNaoEncontradoException> { service.editar(UID_ANA, "naoexiste", "x") }
     }
 
     @Test
     fun `comentario de publicacao removida nao pode ser editado`() {
         `when`(publicacoesRepository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(null)
-        assertThrows<ComentarioNaoEncontradoException> { service.editar(ana.toHexString(), comentarioId, "x") }
+        assertThrows<ComentarioNaoEncontradoException> { service.editar(UID_ANA, comentarioId, "x") }
     }
 
     // ---------------------------------------------------------------- remover
 
     @Test
     fun `autor do comentario remove - exclusao logica`() {
-        service.remover(ana.toHexString(), comentarioId)
+        service.remover(UID_ANA, comentarioId)
 
         val captor = ArgumentCaptor.forClass(Comentarios::class.java)
         verify(comentariosRepository).save(captor.capture())
@@ -197,13 +213,13 @@ class ComentarioServiceTest {
 
     @Test
     fun `autora da publicacao pode remover comentario na sua publicacao`() {
-        service.remover(autoraPublicacao.toHexString(), comentarioId)
+        service.remover(UID_AUTORA, comentarioId)
         verify(comentariosRepository).save(qualquer(Comentarios::class.java))
     }
 
     @Test
     fun `terceiro nao pode remover comentario`() {
-        assertThrows<AcessoNegadoException> { service.remover(bruno.toHexString(), comentarioId) }
+        assertThrows<AcessoNegadoException> { service.remover(UID_BRUNO, comentarioId) }
         verify(comentariosRepository, never()).save(qualquer(Comentarios::class.java))
     }
 

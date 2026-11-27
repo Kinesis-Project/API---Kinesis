@@ -21,7 +21,7 @@ import java.time.Clock
 import java.time.Instant
 
 /**
- * Regras dos comentários:
+ * Regras dos comentários (identidade sempre do token Firebase, via UsuarioLeitura):
  * - só é possível comentar, listar, editar ou remover comentários de publicações ATIVAS.
  *   Quando a publicação é removida, os comentários dela deixam de aparecer (decisão do PO);
  * - só o autor do comentário pode editá-lo;
@@ -39,8 +39,8 @@ class ComentarioService(
         const val TAMANHO_PAGINA_MAXIMO = 50
     }
 
-    fun criar(usuarioIdHeader: String?, publicacaoId: String, texto: String?): ComentarioResponse {
-        val usuarioId = usuarioLeitura.identificar(usuarioIdHeader)
+    fun criar(firebaseUid: String?, publicacaoId: String, texto: String?): ComentarioResponse {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
         val publicacao = buscarPublicacaoAtiva(publicacaoId)
         val textoLimpo = validarTexto(texto)
 
@@ -56,8 +56,8 @@ class ComentarioService(
         return paraResposta(comentario, publicacao, usuarioId, usuarioLeitura.apelidos(setOf(usuarioId)))
     }
 
-    fun listar(usuarioIdHeader: String?, publicacaoId: String, pagina: Int, tamanho: Int): PaginaResponse<ComentarioResponse> {
-        val usuarioId = usuarioLeitura.identificar(usuarioIdHeader)
+    fun listar(firebaseUid: String?, publicacaoId: String, pagina: Int, tamanho: Int): PaginaResponse<ComentarioResponse> {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
         val publicacao = buscarPublicacaoAtiva(publicacaoId)
 
         val resultado = comentariosRepository.findByPublicacaoIdAndStatus(
@@ -79,8 +79,8 @@ class ComentarioService(
         )
     }
 
-    fun editar(usuarioIdHeader: String?, comentarioId: String, texto: String?): ComentarioResponse {
-        val usuarioId = usuarioLeitura.identificar(usuarioIdHeader)
+    fun editar(firebaseUid: String?, comentarioId: String, texto: String?): ComentarioResponse {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
         val (comentario, publicacao) = buscarComentarioVisivel(comentarioId)
 
         if (comentario.usuarioId != usuarioId) {
@@ -94,8 +94,8 @@ class ComentarioService(
         return paraResposta(atualizado, publicacao, usuarioId, usuarioLeitura.apelidos(setOf(usuarioId)))
     }
 
-    fun remover(usuarioIdHeader: String?, comentarioId: String) {
-        val usuarioId = usuarioLeitura.identificar(usuarioIdHeader)
+    fun remover(firebaseUid: String?, comentarioId: String) {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
         val (comentario, publicacao) = buscarComentarioVisivel(comentarioId)
 
         if (!podeRemover(comentario, publicacao, usuarioId)) {

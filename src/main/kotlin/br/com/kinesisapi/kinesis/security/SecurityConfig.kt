@@ -60,6 +60,7 @@ class SecurityConfig(
 
                 // Comunidade: toda operação exige token Firebase válido.
                 regras.requestMatchers("/api/publicacoes", "/api/publicacoes/**").authenticated()
+                regras.requestMatchers("/api/comentarios/**").authenticated()
 
                 // As demais rotas continuam bloqueadas
                 regras.anyRequest().denyAll()
