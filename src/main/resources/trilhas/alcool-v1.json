@@ -1,0 +1,109 @@
+{
+    "tema":  "alcool",
+    "nome":  "Trilha Álcool",
+    "versaoTrilha":  1,
+    "descricao":  "Observe como o álcool aparece na sua rotina e prepare escolhas para situações do dia a dia.",
+    "etapas":  [
+                   {
+                       "id":  "alcool-e01",
+                       "descricao":  "Identificar situações de consumo; reconhecer emoções; definir um objetivo pessoal",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Reconhecer",
+                       "ordem":  1,
+                       "tarefas":  [
+                                       {
+                                           "id":  "alcool-e01-t01",
+                                           "texto":  "Identificar situações de consumo",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e01-t02",
+                                           "texto":  "reconhecer emoções",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e01-t03",
+                                           "texto":  "definir um objetivo pessoal",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "alcool-e02",
+                       "descricao":  "Escolher pessoa de confiança; conhecer serviços de apoio; preparar plano pessoal",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Construir apoio",
+                       "ordem":  2,
+                       "tarefas":  [
+                                       {
+                                           "id":  "alcool-e02-t01",
+                                           "texto":  "Escolher pessoa de confiança",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e02-t02",
+                                           "texto":  "conhecer serviços de apoio",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e02-t03",
+                                           "texto":  "preparar plano pessoal",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "alcool-e03",
+                       "descricao":  "Identificar atividade alternativa; praticar pausa consciente; pedir apoio quando necessário",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Praticar alternativas",
+                       "ordem":  3,
+                       "tarefas":  [
+                                       {
+                                           "id":  "alcool-e03-t01",
+                                           "texto":  "Identificar atividade alternativa",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e03-t02",
+                                           "texto":  "praticar pausa consciente",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e03-t03",
+                                           "texto":  "pedir apoio quando necessário",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "alcool-e04",
+                       "descricao":  "Reconhecer avanços; planejar próxima semana; preparar estratégias para dificuldades",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Continuar",
+                       "ordem":  4,
+                       "tarefas":  [
+                                       {
+                                           "id":  "alcool-e04-t01",
+                                           "texto":  "Reconhecer avanços",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e04-t02",
+                                           "texto":  "planejar próxima semana",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "alcool-e04-t03",
+                                           "texto":  "preparar estratégias para dificuldades",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   }
+               ],
+    "tipoJornada":  "trilha_transformacao"
+}
