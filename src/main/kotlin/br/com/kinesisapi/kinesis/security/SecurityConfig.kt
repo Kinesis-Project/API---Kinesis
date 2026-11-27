@@ -58,6 +58,9 @@ class SecurityConfig(
 
                 regras.requestMatchers("/api/jornadas", "/api/jornadas/**").authenticated()
 
+                // Comunidade: toda operação exige token Firebase válido.
+                regras.requestMatchers("/api/publicacoes", "/api/publicacoes/**").authenticated()
+
                 // As demais rotas continuam bloqueadas
                 regras.anyRequest().denyAll()
             }

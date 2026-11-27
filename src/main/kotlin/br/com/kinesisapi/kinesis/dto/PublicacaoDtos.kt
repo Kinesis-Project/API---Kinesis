@@ -38,6 +38,8 @@ data class PaginaResponse<T>(
     val totalPaginas: Int,
 )
 
+/** Formato de erro alinhado ao módulo de Jornadas: mensagem legível + código estável para o app. */
 data class ErroResponse(
     val erro: String,
+    val codigo: String,
 )
