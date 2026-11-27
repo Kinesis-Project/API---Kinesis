@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -52,6 +53,7 @@ class PublicacaoControllerTest {
         autor = "Esperanca27",
         apoios = 0,
         dataCriacao = Instant.parse("2026-11-05T00:00:00Z"),
+        editado = false,
         minha = true,
         apoiadaPorMim = false,
     )
@@ -177,6 +179,53 @@ class PublicacaoControllerTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.apoios").value(1))
             .andExpect(jsonPath("$.apoiadaPorMim").value(true))
+    }
+
+    @Test
+    fun `PUT do autor edita e campos como status sao ignorados`() {
+        `when`(service.editar(uidA, publicacaoId, "Texto revisado."))
+            .thenReturn(resposta.copy(texto = "Texto revisado.", editado = true))
+
+        mvc.perform(
+            put("/api/publicacoes/$publicacaoId").principal(autenticacaoA)
+                .contentType(MediaType.APPLICATION_JSON)
+                // O usuário não escolhe o status: "oculta" no corpo é ignorado.
+                .content("""{"texto":"Texto revisado.","status":"oculta"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.editado").value(true))
+            .andExpect(jsonPath("$.status").doesNotExist())
+
+        verify(service).editar(uidA, publicacaoId, "Texto revisado.")
+    }
+
+    @Test
+    fun `PUT de publicacao alheia retorna 403 e texto invalido retorna 400`() {
+        `when`(service.editar(uidB, publicacaoId, "hack"))
+            .thenThrow(AcessoNegadoException("Somente o autor pode editar esta publicação."))
+
+        mvc.perform(
+            put("/api/publicacoes/$publicacaoId").principal(autenticacaoB).header("X-Usuario-Id", idMongoA)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"texto":"hack"}""")
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"))
+
+        mvc.perform(
+            put("/api/publicacoes/$publicacaoId").principal(autenticacaoA)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"texto":"   "}""")
+        ).andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `DELETE apoio retira o apoio do usuario autenticado`() {
+        `when`(service.retirarApoio(uidA, publicacaoId)).thenReturn(resposta.copy(apoios = 0, apoiadaPorMim = false))
+
+        mvc.perform(delete("/api/publicacoes/$publicacaoId/apoios").principal(autenticacaoA))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.apoiadaPorMim").value(false))
+
+        verify(service).retirarApoio(uidA, publicacaoId)
     }
 
     @Test

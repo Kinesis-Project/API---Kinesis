@@ -46,6 +46,8 @@ class PublicacaoSecurityTest {
         HttpMethod.GET to "/api/publicacoes/minhas",
         HttpMethod.GET to "/api/publicacoes/$publicacaoId",
         HttpMethod.POST to "/api/publicacoes/$publicacaoId/apoios",
+        HttpMethod.DELETE to "/api/publicacoes/$publicacaoId/apoios",
+        HttpMethod.PUT to "/api/publicacoes/$publicacaoId",
         HttpMethod.DELETE to "/api/publicacoes/$publicacaoId",
     )
 
@@ -75,7 +77,7 @@ class PublicacaoSecurityTest {
             request(metodo, rota).apply {
                 if (token != null) header("Authorization", token)
                 headers.forEach { (nome, valor) -> header(nome, valor) }
-                if (metodo == HttpMethod.POST && rota == "/api/publicacoes") {
+                if ((metodo == HttpMethod.POST && rota == "/api/publicacoes") || metodo == HttpMethod.PUT) {
                     contentType(MediaType.APPLICATION_JSON).content("""{"texto":"Oi"}""")
                 }
             }
@@ -123,7 +125,7 @@ class PublicacaoSecurityTest {
     @Test
     fun `token valido libera todas as rotas e entrega o Firebase UID ao service`() {
         Mockito.`when`(service.criar("firebase-uid-A", "Oi")).thenReturn(
-            PublicacaoResponse(publicacaoId, "Oi", "Ana", 0, Instant.EPOCH, minha = true, apoiadaPorMim = false)
+            PublicacaoResponse(publicacaoId, "Oi", "Ana", 0, Instant.EPOCH, editado = false, minha = true, apoiadaPorMim = false)
         )
         rotas.forEach { (metodo, rota) ->
             val status = chamar(metodo, rota, "Bearer token-a").status
@@ -135,6 +137,8 @@ class PublicacaoSecurityTest {
         Mockito.verify(service).buscarPorId("firebase-uid-A", publicacaoId)
         Mockito.verify(service).apoiar("firebase-uid-A", publicacaoId)
         Mockito.verify(service).remover("firebase-uid-A", publicacaoId)
+        Mockito.verify(service).editar("firebase-uid-A", publicacaoId, "Oi")
+        Mockito.verify(service).retirarApoio("firebase-uid-A", publicacaoId)
     }
 
     @Test
@@ -144,6 +148,8 @@ class PublicacaoSecurityTest {
 
         Mockito.verify(service).remover("firebase-uid-B", publicacaoId)
         Mockito.verify(service).apoiar("firebase-uid-B", publicacaoId)
+        chamar(HttpMethod.PUT, "/api/publicacoes/$publicacaoId", "Bearer token-b", "X-Usuario-Id" to idMongoA)
+        Mockito.verify(service).editar("firebase-uid-B", publicacaoId, "Oi")
         Mockito.verify(service, Mockito.never()).remover("firebase-uid-A", publicacaoId)
     }
 

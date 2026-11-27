@@ -186,6 +186,72 @@ class PublicacaoServiceTest {
         assertFalse(resposta.minha)
     }
 
+    // ----------------------------------------------------------------- editar
+
+    @Test
+    fun `autor edita a propria publicacao e a edicao fica registrada`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
+
+        val resposta = service.editar(UID_AUTOR, publicacaoId, "  Texto revisado.  ")
+
+        val captor = ArgumentCaptor.forClass(Publicacoes::class.java)
+        verify(repository).save(captor.capture())
+        assertEquals("Texto revisado.", captor.value.texto)
+        assertEquals(agora, captor.value.dataEdicao)
+        assertEquals(StatusPublicacao.ATIVA, captor.value.status)
+        assertEquals(publicacaoDoAutor().dataCriacao, captor.value.dataCriacao)
+        assertTrue(resposta.editado)
+    }
+
+    @Test
+    fun `outro usuario nao pode editar publicacao alheia`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
+
+        assertThrows<AcessoNegadoException> { service.editar(UID_OUTRO, publicacaoId, "hack") }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    @Test
+    fun `editar com texto invalido ou publicacao inexistente retorna erro`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(publicacaoDoAutor())
+        assertThrows<ConteudoInvalidoException> { service.editar(UID_AUTOR, publicacaoId, "   ") }
+        assertThrows<ConteudoInvalidoException> {
+            service.editar(UID_AUTOR, publicacaoId, "a".repeat(TEXTO_MAX_CARACTERES + 1))
+        }
+
+        `when`(repository.findByIdAndStatus("removida", StatusPublicacao.ATIVA)).thenReturn(null)
+        assertThrows<PublicacaoNaoEncontradaException> { service.editar(UID_AUTOR, "removida", "Oi") }
+        verify(repository, never()).save(qualquer(Publicacoes::class.java))
+    }
+
+    // ---------------------------------------------------------- retirar apoio
+
+    @Test
+    fun `retirar apoio usa update atomico que so age se o usuario tiver apoiado`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA))
+            .thenReturn(publicacaoDoAutor().copy(apoios = 1, apoiadores = setOf(outroUsuarioId)))
+            .thenReturn(publicacaoDoAutor())
+
+        val resposta = service.retirarApoio(UID_OUTRO, publicacaoId)
+
+        val queryCaptor = ArgumentCaptor.forClass(Query::class.java)
+        val updateCaptor = ArgumentCaptor.forClass(Update::class.java)
+        verify(mongoTemplate).updateFirst(queryCaptor.capture(), updateCaptor.capture(), igual(Publicacoes::class.java))
+        // Filtro exige que o usuário esteja em "apoiadores": sem apoio prévio, nada muda (nunca fica negativo).
+        assertEquals(outroUsuarioId, queryCaptor.value.queryObject["apoiadores"])
+        assertEquals(Document("apoios", -1), updateCaptor.value.updateObject["\$inc"])
+        assertEquals(Document("apoiadores", outroUsuarioId), updateCaptor.value.updateObject["\$pull"])
+
+        assertEquals(0, resposta.apoios)
+        assertFalse(resposta.apoiadaPorMim)
+    }
+
+    @Test
+    fun `retirar apoio de publicacao inexistente retorna 404`() {
+        `when`(repository.findByIdAndStatus(publicacaoId, StatusPublicacao.ATIVA)).thenReturn(null)
+        assertThrows<PublicacaoNaoEncontradaException> { service.retirarApoio(UID_OUTRO, publicacaoId) }
+    }
+
     // ----------------------------------------------------- privacidade / feed
 
     @Test

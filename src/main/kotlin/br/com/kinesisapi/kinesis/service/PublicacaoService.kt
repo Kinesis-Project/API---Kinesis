@@ -86,6 +86,42 @@ class PublicacaoService(
         return paraResposta(atualizada, usuarioId, usuarioLeitura.apelidos(setOf(atualizada.usuarioId)))
     }
 
+    /** Só o autor edita. Registra a data da edição; status e apoios não mudam. */
+    fun editar(firebaseUid: String?, id: String, texto: String?): PublicacaoResponse {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
+        val publicacao = buscarAtiva(id)
+
+        if (publicacao.usuarioId != usuarioId) {
+            throw AcessoNegadoException("Somente o autor pode editar esta publicação.")
+        }
+        val textoLimpo = validarTexto(texto)
+
+        val atualizada = publicacoesRepository.save(
+            publicacao.copy(texto = textoLimpo, dataEdicao = Instant.now(clock))
+        )
+        return paraResposta(atualizada, usuarioId, usuarioLeitura.apelidos(setOf(atualizada.usuarioId)))
+    }
+
+    /**
+     * Retira o apoio do usuário. Idempotente: se ele não tinha apoiado, nada muda.
+     * Operação atômica: só decrementa se o usuário estiver em "apoiadores", então o contador nunca fica negativo.
+     */
+    fun retirarApoio(firebaseUid: String?, id: String): PublicacaoResponse {
+        val usuarioId = usuarioLeitura.identificar(firebaseUid)
+        buscarAtiva(id)
+
+        val filtro = Query(
+            Criteria.where("id").`is`(id)
+                .and("status").`is`(StatusPublicacao.ATIVA)
+                .and("apoiadores").`is`(usuarioId)
+        )
+        val alteracao = Update().pull("apoiadores", usuarioId).inc("apoios", -1)
+        mongoTemplate.updateFirst(filtro, alteracao, Publicacoes::class.java)
+
+        val atualizada = buscarAtiva(id)
+        return paraResposta(atualizada, usuarioId, usuarioLeitura.apelidos(setOf(atualizada.usuarioId)))
+    }
+
     /** Exclusão lógica: a publicação some do app, mas o registro fica no banco. Só o autor pode remover. */
     fun remover(firebaseUid: String?, id: String) {
         val usuarioId = usuarioLeitura.identificar(firebaseUid)
@@ -141,6 +177,7 @@ class PublicacaoService(
         autor = apelidos[publicacao.usuarioId] ?: UsuarioLeitura.AUTOR_PADRAO,
         apoios = publicacao.apoios,
         dataCriacao = publicacao.dataCriacao,
+        editado = publicacao.dataEdicao != null,
         minha = publicacao.usuarioId == usuarioId,
         apoiadaPorMim = usuarioId in publicacao.apoiadores,
     )

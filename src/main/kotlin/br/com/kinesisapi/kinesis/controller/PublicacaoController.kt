@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -64,6 +65,19 @@ class PublicacaoController(
         authentication: Authentication?,
         @PathVariable id: String,
     ): PublicacaoResponse = publicacaoService.apoiar(authentication?.name, id)
+
+    @PutMapping("/{id}")
+    fun editar(
+        authentication: Authentication?,
+        @PathVariable id: String,
+        @Valid @RequestBody request: CriarPublicacaoRequest,
+    ): PublicacaoResponse = publicacaoService.editar(authentication?.name, id, request.texto)
+
+    @DeleteMapping("/{id}/apoios")
+    fun retirarApoio(
+        authentication: Authentication?,
+        @PathVariable id: String,
+    ): PublicacaoResponse = publicacaoService.retirarApoio(authentication?.name, id)
 
     @DeleteMapping("/{id}")
     fun remover(
