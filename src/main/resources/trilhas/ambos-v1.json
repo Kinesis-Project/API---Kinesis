@@ -1,0 +1,109 @@
+{
+    "tema":  "ambos",
+    "nome":  "Ambos os Caminhos",
+    "versaoTrilha":  1,
+    "descricao":  "Observe situações ligadas ao álcool e ao uso de pornografia e monte um plano de rotina que considere os dois temas.",
+    "etapas":  [
+                   {
+                       "id":  "ambos-e01",
+                       "descricao":  "Reconhecer os dois hábitos; observar impactos; definir um objetivo integrado",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Reconhecer",
+                       "ordem":  1,
+                       "tarefas":  [
+                                       {
+                                           "id":  "ambos-e01-t01",
+                                           "texto":  "Reconhecer os dois hábitos",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e01-t02",
+                                           "texto":  "observar impactos",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e01-t03",
+                                           "texto":  "definir um objetivo integrado",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "ambos-e02",
+                       "descricao":  "Escolher rede de apoio; conhecer serviços; preparar plano para os dois comportamentos",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Construir apoio",
+                       "ordem":  2,
+                       "tarefas":  [
+                                       {
+                                           "id":  "ambos-e02-t01",
+                                           "texto":  "Escolher rede de apoio",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e02-t02",
+                                           "texto":  "conhecer serviços",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e02-t03",
+                                           "texto":  "preparar plano para os dois comportamentos",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "ambos-e03",
+                       "descricao":  "Planejar alternativas; praticar pausa consciente; utilizar rede de apoio",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Praticar alternativas",
+                       "ordem":  3,
+                       "tarefas":  [
+                                       {
+                                           "id":  "ambos-e03-t01",
+                                           "texto":  "Planejar alternativas",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e03-t02",
+                                           "texto":  "praticar pausa consciente",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e03-t03",
+                                           "texto":  "utilizar rede de apoio",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "ambos-e04",
+                       "descricao":  "Reconhecer avanços nos dois temas; criar plano de continuidade; identificar quando buscar ajuda",
+                       "xpRecompensa":  50,
+                       "duracaoSegundos":  604800,
+                       "nome":  "Continuar",
+                       "ordem":  4,
+                       "tarefas":  [
+                                       {
+                                           "id":  "ambos-e04-t01",
+                                           "texto":  "Reconhecer avanços nos dois temas",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e04-t02",
+                                           "texto":  "criar plano de continuidade",
+                                           "marcada":  false
+                                       },
+                                       {
+                                           "id":  "ambos-e04-t03",
+                                           "texto":  "identificar quando buscar ajuda",
+                                           "marcada":  false
+                                       }
+                                   ]
+                   }
+               ],
+    "tipoJornada":  "trilha_transformacao"
+}

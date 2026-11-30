@@ -1,0 +1,30 @@
+name: Backend CI
+
+'on':
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/jornadas]
+
+permissions:
+  contents: read
+
+jobs:
+  clean-test-build:
+    name: Clean test build (JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Clean test build
+        run: bash ./gradlew --no-daemon clean test build
