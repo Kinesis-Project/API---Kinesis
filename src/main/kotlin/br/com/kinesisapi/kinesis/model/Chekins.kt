@@ -12,5 +12,6 @@ data class Chekins(
     val usuarioId: ObjectId,
     val intensidade: Int,
     val observacao: String,
-    val dataRegistro: Date
+    val dataRegistro: Date,
+    val jornadaId: String? = null
 )
