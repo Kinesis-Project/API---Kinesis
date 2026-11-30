@@ -5,12 +5,13 @@ import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.mapping.Document
 import java.util.Date
 
-@Document(collection = "chekins")
+@Document(collection = "checkins")
 data class Chekins(
     @Id
     val id:String? = null,
     val usuarioId: ObjectId,
     val intensidade: Int,
     val observacao: String,
-    val dataRegistro: Date
+    val dataRegistro: Date,
+    val jornadaId: String? = null
 )

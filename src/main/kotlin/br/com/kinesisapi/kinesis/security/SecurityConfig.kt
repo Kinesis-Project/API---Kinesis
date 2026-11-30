@@ -62,6 +62,8 @@ class SecurityConfig(
                 regras.requestMatchers("/api/publicacoes", "/api/publicacoes/**").authenticated()
                 regras.requestMatchers("/api/comentarios/**").authenticated()
 
+                regras.requestMatchers("/api/checkins", "/api/checkins/**").authenticated()
+
                 // As demais rotas continuam bloqueadas
                 regras.anyRequest().denyAll()
             }
