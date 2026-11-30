@@ -2,6 +2,7 @@ package br.com.kinesisapi.kinesis.controller
 
 import br.com.kinesisapi.kinesis.dto.ErroResponse
 import br.com.kinesisapi.kinesis.exception.AcessoNegadoException
+import br.com.kinesisapi.kinesis.exception.ComentarioNaoEncontradoException
 import br.com.kinesisapi.kinesis.exception.ConteudoInvalidoException
 import br.com.kinesisapi.kinesis.exception.NaoAutenticadoException
 import br.com.kinesisapi.kinesis.exception.PerfilNaoEncontradoException
@@ -17,10 +18,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 /**
- * Converte erros das rotas da comunidade em respostas padronizadas
+ * Converte erros das rotas da comunidade (publicações e comentários) em respostas padronizadas
  * ({"erro": "...", "codigo": "..."}), sem expor stack trace nem detalhes internos.
  */
-@RestControllerAdvice(assignableTypes = [PublicacaoController::class])
+@RestControllerAdvice(assignableTypes = [PublicacaoController::class, ComentarioController::class])
 class PublicacaoExceptionHandler {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -55,6 +56,10 @@ class PublicacaoExceptionHandler {
     @ExceptionHandler(PublicacaoNaoEncontradaException::class)
     fun naoEncontrada(e: PublicacaoNaoEncontradaException) =
         erro(HttpStatus.NOT_FOUND, "PUBLICACAO_NAO_ENCONTRADA", e.message)
+
+    @ExceptionHandler(ComentarioNaoEncontradoException::class)
+    fun comentarioNaoEncontrado(e: ComentarioNaoEncontradoException) =
+        erro(HttpStatus.NOT_FOUND, "COMENTARIO_NAO_ENCONTRADO", e.message)
 
     /**
      * Demais erros: exceções do próprio Spring MVC (405, 415...) mantêm o status correto;
