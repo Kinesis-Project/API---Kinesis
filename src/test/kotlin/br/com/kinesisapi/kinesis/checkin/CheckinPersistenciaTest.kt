@@ -24,7 +24,7 @@ class CheckinPersistenciaTest {
     @Test fun documentoLegadoSemJornadaIdContinuaLegivelSemModificarHistorico() {
         val doc = Document("_id", ObjectId("000000000000000000000001"))
             .append("usuarioId", ObjectId("000000000000000000000002"))
-            .append("intensidade", 0).append("observacao", "Histórico fictício").append("dataRegistro", Date(0))
+            .append("sentimento", "ansioso").append("intensidade", 1).append("observacao", "Histórico fictício").append("dataRegistro", Date(0))
         val original = doc.toJson()
         val converter = converter()
         val registro = converter.read(Chekins::class.java, doc)
@@ -37,7 +37,7 @@ class CheckinPersistenciaTest {
         val resposta = fixture.get("/${registro.id}", "uid-b")
         assertEquals(200, resposta.status)
         assertTrue(fixture.mapper.readTree(resposta.contentAsString)["jornadaId"].isNull)
-        assertEquals("chekins", converter.mappingContext.getRequiredPersistentEntity(Chekins::class.java).collection)
+        assertEquals("checkins", converter.mappingContext.getRequiredPersistentEntity(Chekins::class.java).collection)
     }
     @Test fun novoDocumentoMantemDonoObjectIdDataBsonEVinculoString() {
         val c = converter()

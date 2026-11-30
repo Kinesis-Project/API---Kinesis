@@ -140,10 +140,16 @@ Mongo simuladas. Cobrem JSON pelo controller, segurança pela cadeia real do Spr
 isolamento entre contas, paginação do repository Spring Data, vínculo histórico e
 conversão BSON de documentos legados. Nenhuma credencial real é necessária nesses testes.
 
-Antes da validação integrada, Prince/Ruan devem conferir no Atlas de desenvolvimento
-se o validador da coleção `chekins` aceita o campo opcional `jornadaId` como string
-(e sua ausência nos documentos legados). O ambiente desta entrega não possui URI
-configurada para conferir esse validador; ele não foi modificado.
+No Atlas, use o banco `kinesis` e a coleção `checkins`. Na aba Validation, preserve
+a regra existente e faça duas alterações: remova `sentimento` da lista `required`
+(mantenha a propriedade como string) e altere o mínimo de `intensidade` de 1 para 0.
+Mantenha o máximo 10. O esquema observado admite propriedades adicionais e
+`jornadaId` permanece opcional. A atualização do backend não altera o Atlas.
+
+Valide com uma conta fictícia sem jornada: envie `{"intensidade":0}` ao POST,
+confira o 201 e o documento em `kinesis.checkins`. Repita com uma jornada ativa
+e confira o ID da jornada. Consulte um registro legado sem esse campo no histórico.
+
 Também falta a execução integrada Android + Firebase real + banco de desenvolvimento.
 Não compartilhar arquivos de credenciais nem usar dados pessoais nos testes.
 

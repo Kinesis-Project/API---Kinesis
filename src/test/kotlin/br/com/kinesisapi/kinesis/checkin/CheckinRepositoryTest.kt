@@ -27,7 +27,7 @@ class CheckinRepositoryTest {
     }
     private val mongo = Mockito.mock(MongoOperations::class.java, Mockito.RETURNS_DEEP_STUBS).also {
         Mockito.`when`(it.converter).thenReturn(converter)
-        Mockito.`when`(it.getCollectionName(Chekins::class.java)).thenReturn("chekins")
+        Mockito.`when`(it.getCollectionName(Chekins::class.java)).thenReturn("checkins")
     }
     private fun repository() = MongoRepositoryFactory(mongo).getRepository(ChekinsRepository::class.java)
     @Test fun springDataAplicaDonoOrdenacaoOffsetELimiteNoMongoSemCarregarHistoricoCompleto() {
